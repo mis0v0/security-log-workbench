@@ -131,6 +131,32 @@ jobs:
           dpkg-deb --extract "$TEST_CHROME_DIR/chrome.deb" "$TEST_CHROME_DIR"
           test -x "$TEST_CHROME_DIR/opt/google/chrome/chrome"
 
+      - name: Allow Chrome sandbox namespaces for the verified path only
+        run: |
+          # Ubuntu 24.04 restricts unprivileged user namespaces through AppArmor.
+          # Its shipped Chrome profile covers /opt/google/chrome/chrome only, so
+          # mirror that profile for the exact extracted binary. Keep the global
+          # restriction and the Chrome sandbox enabled. Disposable hosted runners only.
+          set -o pipefail
+          test "$RUNNER_ENVIRONMENT" = "github-hosted"
+          echo "apparmor_restrict_unprivileged_userns=$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)"
+          chrome="$RUNNER_TEMP/asla-chrome/opt/google/chrome/chrome"
+          case "$chrome" in /*[!A-Za-z0-9/._-]*|[!/]*) echo "Unexpected Chrome path" >&2; exit 1 ;; esac
+          # The profile attaches by resolved path: require a regular file with no
+          # symlinked component, holding the bytes of the hash-verified package.
+          test ! -L "$chrome"
+          test -f "$chrome"
+          test -x "$chrome"
+          test "$(realpath -e "$chrome")" = "$chrome"
+          packaged=$(dpkg-deb --fsys-tarfile "$RUNNER_TEMP/asla-chrome/chrome.deb" | tar -xO ./opt/google/chrome/chrome | sha256sum)
+          extracted=$(sha256sum < "$chrome")
+          test "$packaged" = "$extracted"
+          profile="$RUNNER_TEMP/asla-test-chrome.apparmor"
+          printf '%s\n' 'abi <abi/4.0>,' 'include <tunables/global>' \
+            "profile asla-test-chrome $chrome flags=(unconfined) {" '  userns,' '}' > "$profile"
+          # --add fails instead of overwriting an existing profile of this name.
+          sudo apparmor_parser --add "$profile"
+
       - name: Run bounded Chromium accessibility pilot
         env:
           ASLA_TEST_CHROME: ${{ runner.temp }}/asla-chrome/opt/google/chrome/chrome

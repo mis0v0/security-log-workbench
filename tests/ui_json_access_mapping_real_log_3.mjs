@@ -6,6 +6,7 @@ import {createServer} from 'node:net';
 import {tmpdir} from 'node:os';
 import {join, resolve} from 'node:path';
 import {launchTestChrome} from './a11y_browser.mjs';
+import {BrowserStartupError} from './a11y_browser_diagnostics.mjs';
 import AxeBuilder from '@axe-core/playwright';
 
 const root = resolve(import.meta.dirname, '..');
@@ -190,6 +191,10 @@ try {
   console.log(JSON.stringify({status: 'passed', actual_api_posts: posts.length, mapping_success: 200,
     mapping_rejection: 400, axe_scans: scans, axe_violations: 0, widths: [1440, 768, 320],
     keyboard_fields: 5, storage_entries: 0, external_requests: external, screenshot: join(temporary, 'mapping-320.png')}));
+} catch (error) {
+  if (!(error instanceof BrowserStartupError)) throw error;
+  console.error(error.message);
+  process.exitCode = 1;
 } finally {
   if (browser) await browser.close();
   if (child.exitCode === null) await new Promise((done) => { child.once('exit', done); child.kill('SIGINT'); });
