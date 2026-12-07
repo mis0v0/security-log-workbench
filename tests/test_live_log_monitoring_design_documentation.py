@@ -6,7 +6,7 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 DESIGN = ROOT / "docs" / "live_log_monitoring_design.md"
-README = ROOT / "README.md"
+README = ROOT / "SUPPORT.md"
 
 
 def _design() -> str:

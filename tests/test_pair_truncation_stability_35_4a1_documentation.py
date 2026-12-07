@@ -33,7 +33,7 @@ def test_pair_truncation_record_preserves_evidence_and_vector_boundary() -> None
 
 def test_preflight_and_navigation_link_to_regression_record() -> None:
     for relative in (
-        "README.md",
+        "SUPPORT.md",
         "docs/index.md",
         "docs/vector_artifact_preflight_35_4a.md",
     ):

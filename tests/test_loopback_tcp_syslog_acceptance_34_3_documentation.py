@@ -57,7 +57,7 @@ def test_phase_34_3_harness_is_bounded_and_has_no_network_or_user_data_adapter()
 
 def test_docs_navigation_explains_synthetic_scope_and_keeps_real_collection_no_go():
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     assert "loopback_tcp_syslog_acceptance_34_3.md" in index
     assert "원격·실제 사용자 로그 수집은 지원하지 않습니다" in readme
 

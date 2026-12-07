@@ -29,7 +29,7 @@ def test_cli_contract_has_no_public_api_ui_or_dependency_integration():
 
 
 def test_readme_and_index_call_out_synthetic_pilot_and_no_operational_approval():
-    for path in (ROOT / "README.md", ROOT / "docs/index.md"):
+    for path in (ROOT / "SUPPORT.md", ROOT / "docs/index.md"):
         text = path.read_text(encoding="utf-8")
         assert "trusted_analyst_report_pilot_33_5b.md" in text
         assert "합성" in text

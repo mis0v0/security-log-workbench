@@ -46,7 +46,7 @@ def test_phase_33_3a_prompt_fixture_is_digest_pinned_and_non_executable():
 
 
 def test_phase_33_3a_roadmaps_keep_gemini_and_embedding_separate():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     for path in (
         "local_ai_investigation_assistant_33_0.md",

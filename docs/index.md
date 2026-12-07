@@ -2,6 +2,20 @@
 
 [README](../README.md)는 첫 사용과 핵심 한계를 안내한다. 아래 문서는 상세 계약, 설계 근거와 당시의 검증 범위를 보존한다. 과거 검증 수치는 현재 릴리스의 새 기능을 자동으로 승인하지 않는다.
 
+[아키텍처](architecture.md) · [연구 인덱스](research_index.md) · [지원·보안 계약](../SUPPORT.md)
+
+## 처음 읽는 길
+
+이 저장소의 문서 대부분은 단계(Phase)별 작업 기록이다. 처음 읽는다면 아래 세 갈래 중 하나에서 시작한다. **기준** 표시는 같은 주제의 문서가 여럿일 때 먼저 읽을 문서이며, 나머지는 당시 시점과 검증 범위를 보존한 원본 기록이다.
+
+1. **입문·시연** — [README](../README.md) → [로컬 웹 시연](final_demo_guide.md)(**기준**: 실행·시연 절차) → [대표 문제 해결 사례](case_study_brute_force_window.md)
+2. **구현·검증** — [합성 탐지 평가](detection_evaluation.md)(**기준**: `uv run python -m app.evaluation` 기준선과 현재 계약) · [공개 분석 projection과 개인정보](public_analysis_privacy.md)(**기준**: 공개 출력 경계) · [incident case/Timeline](incident_case_timeline_design.md) · [웹 공격 관찰](web_attack_observation_design.md) · [v0.4.0 릴리스 노트](releases/v0.4.0.md)(**기준**: 현재 릴리스; [release readiness](release_readiness.md)는 v0.1.0 당시의 역사적 감사)
+3. **단계별 연구 기록** — 대표 사례의 원본 기록 순서(모두 2026-10-30 커밋, 합성·로컬 검증 범위):
+   [36.9C 미탐 발견](detector_accuracy_evaluation_36_9c.md) → [36.9D 정책 비교](brute_force_window_semantics_evaluation_36_9d.md) → [36.9E 소비자 계약](brute_force_evidence_correlation_contract_36_9e.md) → [36.9F Production 수정](brute_force_sliding_window_production_remediation_36_9f.md) → [36.9G 재검증 HOLD](brute_window_post_remediation_closure_36_9g.md) → [R1](brute_window_run_ownership_remediation_36_9g_r1.md) → [R2 HOLD](brute_window_context_ownership_closure_36_9g_r2.md) → [R2-R1](analysis_owner_unique_binding_remediation_36_9g_r2_r1.md) → [R2-R2 HOLD](analysis_owner_independent_closure_36_9g_r2_r2.md) → [R2-R2-R1](trusted_analysis_provenance_boundary_remediation_36_9g_r2_r2_r1.md) → [R2-R2-R2 종결](trusted_analysis_provenance_independent_closure_36_9g_r2_r2_r2.md).
+   같은 방식의 후속 연구는 Password Spray(36.10B 계열, Production 정책 변경 보류)와 아래 주제별 목록에 있다.
+
+아래 주제별 목록은 기존 분류를 그대로 보존한다. 일부 항목은 주제와 다른 절에 놓여 있다(예: 36.9G 계열은 "개발·보안 검증 기록", 입력 품질·검토 큐 UI는 "로그 형식 호환성"). 위 경로를 우선 사용한다.
+
 ## 시작·사용·릴리스
 
 - [로컬 웹 시연](final_demo_guide.md) · [HTML 조사 보고서](html_investigation_report_design.md)
@@ -58,6 +72,7 @@
 - [Phase 36.9B 지원 로그 형식 호환성 프로파일](supported_log_format_compatibility_36_9b.md) — 합성 fixture의 Parser 의미 검증; false acceptance 3건으로 UNSAFE_ACCEPTANCE_HOLD
 - [Phase 36.9B-R1 Parser false acceptance 복구](parser_false_acceptance_remediation_36_9b_r1.md) — 최초 RED 보존, source IP·SSH process·HTTP status 경계 수정 및 회귀 검증
 - [Phase 36.9B-R2 합성 로그 형식 호환성 종결 및 회귀 수용](log_format_compatibility_closure_36_9b_r2.md) — 21개 compatibility fixture와 R1의 세 오해석 수정 독립 재검증; 로컬 합성 범위에 한정
+- [대표 사례: 짧은 로그인 실패 burst를 놓친 Brute Force 탐지](case_study_brute_force_window.md) — **기준** 요약 문서; 36.9C–36.9G-R2-R2-R2 원본 기록과 재현 명령을 연결
 - [Phase 36.9C 탐지 정확도·오탐·미탐 합성 평가](detector_accuracy_evaluation_36_9c.md) — 독립 pattern/context 라벨의 46개 시나리오 결과; Brute Force missed subwindow 1건, 실환경 정확도는 미검증
 - [Phase 36.9D Brute Force 시간창 의미 평가](brute_force_window_semantics_evaluation_36_9d.md) — whole-span과 세 sliding 계정 범위 후보를 24개 합성 시나리오에서 비교; production detector 불변
 - [Phase 36.9E Brute Force Evidence·Correlation 계약](brute_force_evidence_correlation_contract_36_9e.md) — Candidate C와 실제 Case adapter·Correlation 충돌을 shadow 검증하고 비공개 Window Context 계약 제안

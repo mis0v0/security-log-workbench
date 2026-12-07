@@ -35,7 +35,7 @@ def test_prior_supply_chain_record_and_manifest_are_reconciled():
     design = (ROOT / "docs" / "enterprise_log_collection_architecture_35_0.md").read_text(
         encoding="utf-8"
     )
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     assert "0d0b35865036f8b5c2f0104d9744fa84985ffff1" in prior
     assert "89a9f134dcc35a6fbba9cb8ad0fec2d4802657bba6cb1c374a30660ef9456bdc" in prior

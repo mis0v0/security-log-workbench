@@ -33,7 +33,7 @@ def test_phase_33_3c_gate_helper_never_claims_to_verify_the_vm():
 
 def test_phase_33_ai_roadmaps_link_the_33_3c_retry():
     for path in (
-        "README.md",
+        "SUPPORT.md",
         "docs/index.md",
         "docs/local_ai_investigation_assistant_33_0.md",
         "docs/local_ai_lexical_retrieval_33_1.md",

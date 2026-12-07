@@ -5,7 +5,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_public_privacy_migration_notice_is_linked_and_bounded():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     privacy = (ROOT / "docs/public_analysis_privacy.md").read_text(encoding="utf-8")
     web = (ROOT / "docs/web_application_design.md").read_text(encoding="utf-8")
     html = (ROOT / "docs/html_investigation_report_design.md").read_text(encoding="utf-8")

@@ -21,7 +21,7 @@ def test_phase_34_1_record_closes_core_contract_and_scope():
 
 def test_phase_34_readme_links_pilot_and_keeps_remote_collection_unsupported():
     design = (ROOT / "docs/automatic_log_collection_design_34_0.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     assert "Phase 34.1 순수 core 구현" in design
     assert "loopback TCP Syslog pilot 범위만" in readme

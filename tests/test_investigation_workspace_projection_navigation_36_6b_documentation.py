@@ -32,7 +32,7 @@ def test_phase_36_6b_document_records_projection_route_privacy_and_rollback_cont
 
 
 def test_phase_36_6b_status_is_linked_without_claiming_replacement() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     assert "investigation_workspace_projection_navigation_36_6b.md" in readme
     assert "investigation_workspace_projection_navigation_36_6b.md" in index

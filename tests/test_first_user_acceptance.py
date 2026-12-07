@@ -52,7 +52,7 @@ def _run_cli(*arguments):
 
 
 def test_environment_help_and_documented_paths_match_current_contract():
-    readme = README.read_text(encoding="utf-8")
+    readme = README.read_text(encoding="utf-8") + (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     demo = DEMO.read_text(encoding="utf-8")
     project = tomllib.loads(
         (ROOT / "pyproject.toml").read_text(encoding="utf-8")

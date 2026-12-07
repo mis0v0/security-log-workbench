@@ -29,7 +29,7 @@ def test_phase_36_6c_document_records_dashboard_overview_scope_and_semantic_coun
 
 
 def test_phase_36_6c_status_is_linked_without_claiming_old_renderer_removal() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     assert "investigation_workspace_dashboard_overview_36_6c.md" in readme
     assert "investigation_workspace_dashboard_overview_36_6c.md" in index

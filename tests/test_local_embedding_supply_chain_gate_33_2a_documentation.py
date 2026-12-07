@@ -53,7 +53,7 @@ def test_phase_33_2a_gate_document_pins_candidates_and_lexical_baseline():
 
 def test_phase_33_2a_docs_preserve_history_and_link_followup_pilot():
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     phase_33_0 = (ROOT / "docs/local_ai_investigation_assistant_33_0.md").read_text(
         encoding="utf-8"
     )

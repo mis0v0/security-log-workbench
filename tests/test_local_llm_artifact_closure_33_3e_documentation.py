@@ -51,7 +51,7 @@ def test_machine_manifests_match_fixed_model_runtime_and_wheel_contracts():
 
 def test_ai_roadmaps_link_33_3e_and_keep_lexical_baseline():
     for relative in (
-        "README.md",
+        "SUPPORT.md",
         "docs/index.md",
         "docs/local_ai_lexical_retrieval_33_1.md",
         "docs/local_llm_supply_chain_gate_33_3a.md",

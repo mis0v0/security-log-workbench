@@ -30,7 +30,7 @@ def test_phase_34_5_record_separates_ci_and_user_acceptance():
 
 def test_phase_34_4_and_readme_point_to_phase_34_5_acceptance():
     management = (ROOT / "docs/loopback_tcp_syslog_management_34_4.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     assert "loopback_tcp_syslog_management_acceptance_34_5.md" in management
     assert "loopback_tcp_syslog_management_acceptance_34_5.md" in readme

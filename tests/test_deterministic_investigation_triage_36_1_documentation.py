@@ -29,7 +29,7 @@ def test_phase_36_0_and_33_0_status_link_to_triage_without_claiming_model_use():
 
 
 def test_readme_and_index_link_to_deterministic_reference_and_phase_36_3():
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
     assert "결정적 조사 우선순위 기준선" in readme
     assert "investigation_checklist_api_ui_36_3.md" in readme

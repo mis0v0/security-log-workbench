@@ -20,7 +20,7 @@ def test_ssh_integration_record_states_exact_scope_and_transaction() -> None:
 
 
 def test_current_entry_points_do_not_claim_ssh_is_detection_only() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     design = (ROOT / "docs/live_log_monitoring_design.md").read_text(encoding="utf-8")
     assert "application·SSH 파일 하나" in readme
     assert "access live는 detection-only" in readme

@@ -17,7 +17,7 @@ def test_phase_matrix_and_acceptance_status_are_explicit():
 
 
 def test_user_guide_never_claims_rotation_or_cross_source_support():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     for expected in ("--multi-source", "--role application", "Rotation/copytruncate",
                      "cross-source 분석", "exactly-once"):
         assert expected in readme

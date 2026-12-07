@@ -20,7 +20,7 @@ def test_phase_36_2_record_has_closed_semantic_and_privacy_contract():
 
 
 def test_phase_36_2_links_and_review_fixture_are_closed_and_not_user_pass():
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
     for text in (readme, index):
         assert "lexical_investigation_checklist_36_2.md" in text

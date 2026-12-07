@@ -45,4 +45,4 @@ def test_phase_33_3b_roadmaps_link_the_blocked_attempt():
     ):
         text = (ROOT / path).read_text(encoding="utf-8")
         assert "local_llm_pilot_33_3b.md" in text or "local_llm_pilot_33_3c.md" in text or path == "README.md"
-    assert "ISOLATION_BLOCKED" in (ROOT / "README.md").read_text(encoding="utf-8")
+    assert "ISOLATION_BLOCKED" in (ROOT / "SUPPORT.md").read_text(encoding="utf-8")

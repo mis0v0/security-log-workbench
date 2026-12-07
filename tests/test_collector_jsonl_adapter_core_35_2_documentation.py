@@ -24,7 +24,7 @@ def test_core_record_documents_scope_contract_and_remaining_gates():
 
 
 def test_navigation_and_phase_35_records_reflect_adapter_core_gate():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     phase_35a = (ROOT / "docs" / "vector_framing_preconditions_35_1a.md").read_text(encoding="utf-8")
     supply = (ROOT / "docs" / "vector_supply_chain_audit_35_1.md").read_text(encoding="utf-8")

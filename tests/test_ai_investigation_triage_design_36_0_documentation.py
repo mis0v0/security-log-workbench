@@ -46,7 +46,7 @@ def test_phase_36_design_has_synthetic_evaluation_and_model_phase_gates():
 
 
 def test_project_index_and_readme_link_design_without_promoting_ai_or_vector():
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
     roadmap = (ROOT / "docs/local_ai_investigation_assistant_33_0.md").read_text()
     vector = (ROOT / "docs/vector_arm64_isolation_preflight_35_4a2.md").read_text()

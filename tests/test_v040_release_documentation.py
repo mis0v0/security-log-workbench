@@ -116,7 +116,7 @@ def test_v040_notes_are_durable_and_scoped():
 
 
 def test_readme_map_and_checklist_link_release_without_claiming_publication():
-    readme = _read("README.md")
+    readme = _read("SUPPORT.md")
     index = _read("docs/index.md")
     checklist = _read("docs/release_checklist.md")
     assert "v0.4.0 노트" in readme and "docs/releases/v0.4.0.md" in readme

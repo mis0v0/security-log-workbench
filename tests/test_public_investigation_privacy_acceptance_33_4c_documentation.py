@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_33_4c_acceptance_separates_ci_automation_and_safari_results():
     report = (ROOT / "docs/public_investigation_privacy_acceptance_33_4c.md").read_text()
     privacy = (ROOT / "docs/public_analysis_privacy.md").read_text()
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
 
     for marker in (

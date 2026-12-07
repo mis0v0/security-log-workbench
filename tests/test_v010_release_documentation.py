@@ -27,7 +27,7 @@ def test_historical_v010_note_and_locked_source_checkout_commands():
 
 
 def test_release_scope_privacy_limits_and_support_are_explicit():
-    readme = _text("README.md")
+    readme = _text("SUPPORT.md")
     note = _text("docs/releases/v0.1.0.md")
     for item in (
         "애플리케이션 인증", "SSH", "웹 접근", "Path Traversal",
@@ -62,7 +62,7 @@ def test_changelog_security_and_release_gates_do_not_claim_publication():
     assert license_text.startswith("The MIT License\n")
     assert "Copyright (c) 2026 misosos" in license_text
     assert "THE SOFTWARE IS PROVIDED “AS IS”" in license_text
-    assert "LICENSE 파일이 없어" not in _text("README.md")
+    assert "LICENSE 파일이 없어" not in _text("SUPPORT.md")
 
 
 def test_artifact_ignore_is_narrow_and_ci_has_no_release_authority():
@@ -84,7 +84,7 @@ def test_artifact_ignore_is_narrow_and_ci_has_no_release_authority():
 
 
 def test_phase10_release_evidence_separates_remote_ci_from_manual_gates():
-    readme = _text("README.md")
+    readme = _text("SUPPORT.md")
     note = _text("docs/releases/v0.1.0.md")
     checklist = _text("docs/release_checklist.md")
     assert "2df45cf54f5dd062a2707b09417c9cd63cc2386a" in checklist
@@ -127,7 +127,7 @@ def test_final_release_notes_do_not_depend_on_publication_time():
 
 
 def test_readme_release_guidance_is_durable_and_checklist_is_historical():
-    readme = _text("README.md")
+    readme = _text("SUPPORT.md")
     readiness = _text("docs/release_readiness.md")
     checklist = _text("docs/release_checklist.md")
     for temporary_claim in (

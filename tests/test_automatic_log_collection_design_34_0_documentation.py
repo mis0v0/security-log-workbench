@@ -70,7 +70,7 @@ def test_design_records_primary_research_and_mapping_limits():
 
 def test_repository_navigation_and_readme_limit_collection_to_synthetic_loopback_pilot():
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     phase_33d = (ROOT / "docs/trusted_analyst_report_user_acceptance_33_5d.md").read_text(
         encoding="utf-8"
     )

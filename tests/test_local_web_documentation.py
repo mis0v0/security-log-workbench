@@ -8,9 +8,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_readme_starts_with_working_loopback_web_command():
     text = (ROOT / "README.md").read_text(encoding="utf-8")
-    quick = text.split("## 빠른 시작", 1)[1].split("## 실시간 모니터링", 1)[0]
+    quick = text.split("## 빠른 시작", 1)[1].split("## 결과 해석과 보안 상태", 1)[0]
     for command in (
-        "git clone https://github.com/misosos/ai-security-log-analyzer.git",
+        "git clone https://github.com/mis0v0/ai-security-log-analyzer.git",
         "cd ai-security-log-analyzer", "uv sync --locked --dev",
         "uv run python -m app.local_web",
     ):
