@@ -31,6 +31,10 @@
 
 샌드박스 시작·종료와 잔류 프로세스 없음은 실제 실행에서 확인해야 한다. 호스트 증거와 실패가 직접 연결될 때만 원인을 확정한다. 경로별 정책이 필요하면 별도 승인된 격리 러너에서 검증된 파일을 교체 불가능한 고정 경로에 두고 그 경로의 프로필만 검토한다. 이 계획은 브라우저 실행이나 러너 설정 변경을 승인하지 않는다.
 
+### SEC-4-R8 경로 한정 AppArmor 프로필
+
+[Ubuntu CI 47846370514](https://github.com/mis0v0/ai-security-log-analyzer/actions/runs/47846370514)의 고정 범주는 `SANDBOX_DENIED`였다. 샌드박스를 끄지 않고, 사용자 승인에 따라 CI에 특권 명령 하나를 예외로 허용했다. Ubuntu가 `/opt/google/chrome/chrome`에 제공하는 프로필과 같은 형태(`flags=(unconfined)`, `userns,`)를 해시 검증 후 추출한 Chrome의 정확한 경로에만 `sudo apparmor_parser --add`로 적재한다. 적재 전 다음을 모두 확인하며 하나라도 실패하면 단계가 실패한다: `RUNNER_ENVIRONMENT=github-hosted`, 허용 문자만 쓰는 절대 경로, 실행 파일이 심볼릭 링크가 아니고 일반 파일이며 `realpath -e` 결과가 같은 경로(상위 디렉터리 링크 없음), 추출 파일의 SHA-256이 해시 검증된 `.deb` 안의 같은 파일과 일치. `--add`는 같은 이름의 기존 프로필을 덮어쓰지 않고 실패한다. Ubuntu 기본 `chrome` 프로필은 다른 경로에 붙으므로 대상이 겹치지 않는다. wildcard를 쓰지 않는다. 남은 위험: 적재 후 Chrome 실행 전까지 같은 러너 사용자가 그 경로의 파일을 바꾸면 바뀐 파일도 `userns`를 받는다. GitHub 문서상 hosted 러너 사용자는 이미 암호 없는 sudo를 가지므로 이로 인한 추가 권한은 없다고 판단했다(이 성질은 이번 단계에서 재확인하지 않음). 호스트 전역의 `apparmor_restrict_unprivileged_userns`, setuid sandbox helper, `--no-sandbox`는 바꾸거나 쓰지 않는다. `tests/test_ci_workflow.py`는 이 명령 하나만 `sudo` 금지의 예외로 고정하고 프로필 범위를 검사한다. 프로필은 일회용 러너에만 적용되며 개발자 호스트 설정이 아니다.
+
 ## 범위와 실행 계약
 
 Node가 없던 저장소에 `package.json`과 `package-lock.json`을 **UI 테스트 전용**으로 추가했다. 두 최상위 패키지는 `devDependencies`에 정확한 버전으로 고정한다. `npm ci --ignore-scripts --no-audit --no-fund`로 재현하고, 고정 Chromium headless shell만 `playwright install chromium --only-shell`로 설치한다. 브라우저는 `PLAYWRIGHT_BROWSERS_PATH`의 임시 위치에 둔다. `frontend/`, production Python dependency와 `uv.lock`, API/SSE schema, 탐지·관계·위험도·사례의 의미는 바꾸지 않았다. Production JS/CSS에 axe/Playwright import나 번들 과정은 없다. GOV.UK Frontend, Lucide, Chart.js, uPlot, Web Awesome은 설치하지 않았다.

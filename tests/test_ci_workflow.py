@@ -120,8 +120,14 @@ def test_ci_checks_staged_unstaged_and_tracked_status_after_tests():
     assert "git status --porcelain --untracked-files=no" in text
 
 
+SANDBOX_PROFILE_COMMAND = 'sudo apparmor_parser --add "$profile"'
+
+
 def test_ci_has_no_secrets_privileged_install_or_deployment_commands():
-    text = _text().lower()
+    # The only privileged command loads the path-scoped Chrome sandbox profile.
+    raw = _text()
+    assert raw.count(SANDBOX_PROFILE_COMMAND) == 1
+    text = raw.replace(SANDBOX_PROFILE_COMMAND, "").lower()
     for forbidden in (
         "${{ secrets.",
         "sudo ",
@@ -162,6 +168,35 @@ def test_ci_provisions_verified_chrome_before_running_accessibility_checks():
     assert "ASLA_TEST_CHROME: ${{ runner.temp }}/asla-chrome/opt/google/chrome/chrome" in text
     for forbidden in ("playwright install", "PLAYWRIGHT_BROWSERS_PATH", "--no-sandbox"):
         assert forbidden not in text
+
+
+def test_ci_scopes_chrome_namespace_profile_to_the_verified_binary():
+    text = _text()
+    step = text.split("- name: Allow Chrome sandbox namespaces for the verified path only", 1)[1]
+    step = step.split("\n      - name:", 1)[0]
+    assert text.index('dpkg-deb --extract') < text.index(SANDBOX_PROFILE_COMMAND) < text.index("npm run test:a11y --silent")
+    assert 'chrome="$RUNNER_TEMP/asla-chrome/opt/google/chrome/chrome"' in step
+    assert '"profile asla-test-chrome $chrome flags=(unconfined) {" \'  userns,\' \'}\'' in step
+    assert "Unexpected Chrome path" in step and 'test -x "$chrome"' in step
+    # Hosted disposable runner only; no symlink or moved path; profile load
+    # only for the bytes inside the hash-verified package; no silent overwrite.
+    for guard in (
+        "set -o pipefail",
+        'test "$RUNNER_ENVIRONMENT" = "github-hosted"',
+        'test ! -L "$chrome"',
+        'test -f "$chrome"',
+        'test "$(realpath -e "$chrome")" = "$chrome"',
+        'dpkg-deb --fsys-tarfile "$RUNNER_TEMP/asla-chrome/chrome.deb" | tar -xO ./opt/google/chrome/chrome | sha256sum',
+        'test "$packaged" = "$extracted"',
+    ):
+        assert guard in step, guard
+    guards_end = step.index('test "$packaged" = "$extracted"')
+    assert guards_end < step.index(SANDBOX_PROFILE_COMMAND)
+    assert "--replace" not in step
+    # No global relaxation, setuid helper, or wildcard attachment.
+    for forbidden in ("sysctl", "apparmor_restrict_unprivileged_userns=0", "chmod", "chown",
+                      "chrome-sandbox", "CHROME_DEVEL_SANDBOX", "**", "/opt/google/chrome/*"):
+        assert forbidden not in step.replace("$(cat /proc/sys/kernel/apparmor_restrict_unprivileged_userns)", "")
 
     launcher = (ROOT / "tests" / "a11y_browser.mjs").read_text(encoding="utf-8")
     assert "chromiumSandbox: true" in launcher
