@@ -134,7 +134,7 @@ Worker step result는 accumulator revision, created/updated/no-longer-matches �
 
 ## 1. 현재 계약, 목표와 관찰 가능한 근거
 
-현재 `app.local_web`은 `127.0.0.1` 전경 서버이며 `--port`, `--no-browser`만 받는다. 샘플·3파일·Linux Audit 업로드는 각각 **일회성** 분석이다. `load_normalized_logs()`는 파일 전체를 읽어 list를 만든다. registry는 application/SSH의 naive 시각을 `Asia/Seoul`로, access의 명시적 offset을 UTC로 정규화한다. `NormalizedEvent.raw`, account, HTTP path/query 및 Linux Audit 실행 문맥은 trusted 내부 값이다. 공개 경계는 별도 allowlist projection이다. `detect_attacks()`는 IP별 단일 detection slot을 갖고, 인증 실패 전체의 min/max가 60초 이내인지 본다. Brute Force는 실패 5건·단일 계정, Spray-like는 4건·3계정, Web Scanning-like는 60초 안의 요청 6건·distinct target 6개·4xx 3건을 요구한다. 인증 실패→성공 및 Brute Force→성공은 60초의 가까운 후속 성공을 택한다. Path Traversal은 새 웹 탐지의 bounded canonicalizer와 달리 기존 반복 percent decode를 사용한다. **이 차이를 live 설계가 몰래 바꾸지 않는다.**
+현재 `app.local_web`은 `127.0.0.1` 전경 서버이며 `--port`, `--no-browser`만 받는다. 샘플·3파일·Linux Audit 업로드는 각각 **일회성** 분석이다. `load_normalized_logs()`는 파일 전체를 읽어 list를 만든다. registry는 application/SSH의 naive 시각을 `Asia/Seoul`로, access의 명시적 offset을 UTC로 정규화한다. `NormalizedEvent.raw`, account, HTTP path/query 및 Linux Audit 실행 문맥은 trusted 내부 값이다. 공개 경계는 별도 allowlist projection이다. `detect_attacks()`는 IP별 단일 detection slot을 갖고, 인증 실패 전체의 min/max가 60초 이내인지 본다. Brute Force는 실패 5건·단일 계정, Spray-like는 4건·3계정, Web Scanning-like는 60초 안의 요청 6건·distinct target 6개·499를 제외한 4xx 3건 이상을 요구한다. 499도 요청 수와 고유 대상 집계에 들어간다. 인증 실패→성공 및 Brute Force→성공은 60초의 가까운 후속 성공을 택한다. Path Traversal은 새 웹 탐지의 bounded canonicalizer와 달리 기존 반복 percent decode를 사용한다. **이 차이를 live 설계가 몰래 바꾸지 않는다.**
 
 | 소스 역할 | 현재 parser가 실제로 볼 수 있는 것 | live에서 보존할 의미/공백 |
 |---|---|---|

@@ -30,7 +30,7 @@ NCSA access parser는 `/`로 시작하는 origin-form target을 첫 `?`에서 pa
 
 Scanning은 canonical UTC로 정렬한 뒤 **가장 이른 적격 시작점에서 끝까지 포함되는 최대 60초 창**을 선택한다. 그 창이 6/6/3을 충족하면 전체 창의 count·첫/마지막 시각을 하나의 집계 관찰로 내고 중첩 창은 추가 생성하지 않는다. 첫 시작점이 미달이면 다음 시작점을 시도한다. 60초 정확한 경계는 포함하고 60초+1µs는 제외한다. 동일 시각의 요청은 집계상 별도 이벤트이며 입력 순서에 좌우되지 않는다. naive timestamp·시간 없는 요청은 새 웹 helper의 eligible request가 아니다. microsecond는 내부 normalized event에서 유지되며 파일 parser 시각은 초 단위다. 이 창 선택은 프로젝트의 결정적 집계 정책이지 외부 표준의 임계값이 아니다.
 
-`client_error_count`는 창 안의 400–499 상태 기록 중 **499를 뺀** 수다. 499는 nginx가 응답 헤더를 보내기 전에 client가 연결을 닫은 요청을 기록하려고 만든 코드(`NGX_HTTP_CLIENT_CLOSED_REQUEST`)이며 IANA에 등록된 HTTP 상태값이 아니다. 대상의 존재나 거부에 관한 서버 응답이 없으므로 오류 조건에서는 세지 않고, Wazuh rule 31141도 같은 이유로 반복 4xx 집계에서 제외한다. 499 요청도 `request_count`와 `distinct_target_count`에는 그대로 포함되며 원래 기록은 삭제하지 않는다. 444(서버가 응답 없이 연결을 닫은 결정)와 다른 4xx는 계속 센다. 서버 제품은 로그에서 관측되지 않으므로 이 규칙은 서버 종류와 무관하게 같게 적용된다. 연결 중단만으로 이루어진 탐색은 이 조건으로 관찰하지 못한다. 근거, 실제 로그 비교와 한계는 [real-log-detection-refinement](research/real-log-detection-refinement.md)에 있다.
+`client_error_count`는 창 안의 400–499 상태 기록 중 **499를 뺀** 수다. 499는 nginx가 응답 헤더를 보내기 전에 client가 연결을 닫은 요청을 기록하려고 만든 코드(`NGX_HTTP_CLIENT_CLOSED_REQUEST`)이며 IANA에 등록된 HTTP 상태값이 아니다. 이 제외는 서버 쪽 거부·실패 신호를 모으기 위한 프로젝트 휴리스틱이다. Wazuh rule 31141의 반복 4xx 집계 제외 원리를 참고했다. 분석 대상인 499 요청도 `request_count`와 `distinct_target_count`에 기여하며 원래 기록은 보존된다. nginx에서 서버가 응답 헤더 없이 연결을 닫을 때 쓰는 444와 그 밖의 4xx는 계속 센다. 서버 제품을 알 수 없는 CLF에도 같은 숫자 규칙을 적용한다. 실제 서버에서 각 코드가 발생한 이유는 설정이나 별도 근거가 있어야 확인할 수 있다. 499에 의존해 오류 임계값을 채우던 창은 이 조건으로 관찰하지 못한다. 근거, 실제 로그 비교와 한계는 [real-log-detection-refinement](research/real-log-detection-refinement.md)에 있다.
 
 ## Risk, 사례, 공개 출력
 
