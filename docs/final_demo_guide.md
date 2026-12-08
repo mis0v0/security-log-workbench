@@ -117,3 +117,14 @@ rm -- investigation.html
 - 세 파일 중 하나가 누락되면 오류 요약과 해당 필드 오류를 확인하고 채운 뒤 다시 제출합니다. 지원하지 않는 형식 오류는 파일 종류와 입력칸의 대응을 먼저 확인합니다.
 - `/api/analyze`는 `.log` 또는 `.txt`인 `application_file`, `ssh_file`, `access_file` 세 multipart 파일을 모두 요구합니다.
 - 보고서 생성 실패 뒤에는 성공 메시지나 부분 텍스트 보고서가 출력되지 않습니다. 원인을 확인한 후 새 대상 이름으로 다시 시도하십시오.
+
+## 대표 탐지 실험 재현
+
+개발 환경에서 합성 로그로만 실행합니다. INSTALL_HOLD 상태를 유지합니다.
+
+~~~bash
+uv run python -m app.evaluation.brute_window_cli --format text
+uv run python -m app.evaluation.detector_accuracy_cli --format text
+~~~
+
+첫 명령은 24개 정책 비교에서 whole-span 9/0/9/5, 후보 C 17/0/1/5를 출력합니다(TP/FP/FN/TN). 두 번째 명령에서 46개 시나리오, 현재 제품 Brute 4/0/0/3 및 운영 맥락상 오경보 후보 7건을 확인합니다. [하나의 로그에서 선택 근거를 확인하는 방법](case_study_brute_force_window.md) · [지원·보안 계약](../SUPPORT.md)

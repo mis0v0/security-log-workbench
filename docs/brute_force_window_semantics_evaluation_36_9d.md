@@ -1,5 +1,7 @@
 # Phase 36.9D — Brute Force 시간창 의미 평가
 
+> **이후 변경 (2026-12-07 추가).** 이 문서 당시 Production은 whole-span 규칙이었다. Candidate C는 36.9F에서 Production에 채택됐고, 이후 36.9G 계열 재검증을 거쳤다. 요약은 [대표 사례](case_study_brute_force_window.md)를 본다.
+
 ## 1. 요약
 
 기존 Brute Force 탐지기는 IP별 전체 실패 묶음이 60초 이내인지 확인한다. Phase 36.9C의 `bf_burst_with_late_noise.log`는 처음 20초에 동일 IP·계정의 실패 5회, 70초에 추가 실패 1회를 두어, 5회 burst가 존재해도 전체 span이 70초가 되어 현재 규칙이 탐지하지 않는 경우를 재현한다.

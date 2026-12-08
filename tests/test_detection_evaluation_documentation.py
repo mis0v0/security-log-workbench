@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_evaluation_documented_contract():
     document = (ROOT / "docs/detection_evaluation.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     for term in (
         "uv run python -m app.evaluation", "synthetic", "TP", "FP", "FN", "TN",
         "not_applicable", "Phase 6.1", "현재 구현", "계정", "no-go",

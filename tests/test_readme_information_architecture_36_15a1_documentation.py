@@ -19,13 +19,13 @@ def test_readme_leads_with_product_value_workflow_and_synthetic_screen():
     text = _text(README)
     lines = text.splitlines()
 
-    assert lines[0] == "# AI Security Log Analyzer"
+    assert lines[0] == "# Security Log Investigation Workbench"
     assert "방어 목적의 로컬 조사 보조 도구" in "\n".join(lines[:12])
     assert "docs/images/review-queue-36-13a1/01-desktop-default-1440.png" in text
-    assert "합성 예시" in "\n".join(lines[:24])
+    assert "합성 데이터 화면" in "\n".join(lines[:24])
     assert (
-        "파일·텍스트 입력 → 입력 품질 → 탐지 → 관계·위험도 → 검토 건 → "
-        "활동 흐름·확인할 작업 → 보고서"
+        "파일·텍스트 → 입력 품질 → 탐지와 근거 → 관계·위험도 → "
+        "검토 큐와 활동 흐름 → HTML 보고서"
     ) in text
     assert lines.index("## 빠른 시작") + 1 <= 60
 
@@ -33,6 +33,8 @@ def test_readme_leads_with_product_value_workflow_and_synthetic_screen():
 def test_readme_has_scannable_scope_interpretation_and_privacy_boundaries():
     text = _text(README)
 
+    assert "(SUPPORT.md)" in text
+    text = _text(ROOT / "SUPPORT.md")
     assert "## 지원 입력" in text
     for source in ("application 인증 로그", "OpenSSH 인증 로그", "웹 access 로그", "Linux Audit"):
         assert source in text
@@ -56,8 +58,8 @@ def test_readme_has_scannable_scope_interpretation_and_privacy_boundaries():
         assert boundary in text
 
 
-def test_readme_folds_history_and_states_current_acceptance_and_distribution():
-    text = _text(README)
+def test_support_folds_history_and_states_current_acceptance_and_distribution():
+    text = _text(ROOT / "SUPPORT.md")
 
     assert "<details>" in text
     assert "<summary><strong>검증·파일럿 기록과 역사적 경계</strong></summary>" in text

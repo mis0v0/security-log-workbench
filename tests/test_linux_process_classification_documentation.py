@@ -11,7 +11,7 @@ def _read(relative: str) -> str:
 def test_phase9_contract_and_release_boundaries_documented():
     design = _read("docs/linux_audit_process_execution.md")
     evaluation = _read("docs/detection_evaluation.md")
-    readme = _read("README.md")
+    readme = _read("SUPPORT.md")
     changelog = _read("CHANGELOG.md")
     release = _read("docs/releases/v0.1.0.md")
     checklist = _read("docs/release_checklist.md")

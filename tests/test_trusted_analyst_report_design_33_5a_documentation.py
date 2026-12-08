@@ -38,7 +38,7 @@ def test_trusted_report_design_closes_cli_data_and_filesystem_contract():
 
 
 def test_readme_and_index_distinguish_public_and_restricted_report():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     assert "trusted_analyst_report_design_33_5a.md" in readme
     assert "trusted_analyst_report_design_33_5a.md" in index

@@ -1,5 +1,7 @@
 # Phase 36.9C — 탐지 규칙 합성 정확도 및 오탐·미탐 평가
 
+> **이후 변경 (2026-12-07 추가).** 이 문서의 Brute Force 결과(TP 3 / FN 1)는 이 문서를 추가한 커밋 `ecd9ddc` 시점 코드의 기록이다. 36.9F 이후 같은 46개 corpus에서 Brute는 TP 4 / FN 0이다. 경위와 현재 재현 결과는 [대표 사례](case_study_brute_force_window.md)를 본다.
+
 ## 1. Executive Summary
 
 기존 결정적 Detector 7종을 대상으로 별도 합성 corpus 46개 시나리오를 구성하고, Parser가 기대 이벤트와 필수 필드를 보존했는지 확인한 뒤 기존 분석 파이프라인의 실제 탐지 여부를 비교했다. 평가지표는 detector별 scenario × subject × detector 단위이며, Parser에서 제외된 입력과 `PATTERN_UNDETERMINED` 라벨은 confusion matrix에서 제외했다.

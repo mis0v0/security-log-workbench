@@ -29,7 +29,7 @@ def test_phase_33_3d_record_preserves_stop_and_evidence_boundaries():
 
 def test_ai_roadmaps_link_phase_33_3d_and_keep_lexical_only():
     for relative in (
-        "README.md",
+        "SUPPORT.md",
         "docs/index.md",
         "docs/local_ai_investigation_assistant_33_0.md",
         "docs/local_ai_lexical_retrieval_33_1.md",

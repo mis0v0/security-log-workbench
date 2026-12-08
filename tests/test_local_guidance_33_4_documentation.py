@@ -6,7 +6,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def test_phase_33_4_docs_record_bounded_conditional_contract():
     report = (ROOT / "docs/local_investigation_guidance_33_4.md").read_text()
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
     for marker in (
         "CONDITIONAL_GO", "e803e4c3c25416863213e94eae3c09bf6fc8347b",

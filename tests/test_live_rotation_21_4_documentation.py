@@ -14,7 +14,7 @@ def test_pre_ack_rotation_boundary_is_documented() -> None:
         "exactly-once", "Linux", "Safari",
     ):
         assert term.lower() in contract.lower()
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     design = (ROOT / "docs/live_log_monitoring_design.md").read_text(encoding="utf-8")
     assert "live_rotation_21_4.md" in (ROOT / "docs/index.md").read_text(encoding="utf-8")
     assert "live_rotation_21_4.md" in design

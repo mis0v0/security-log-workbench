@@ -104,7 +104,7 @@ def test_manifest_is_closed_and_has_no_unresolved_placeholders():
 def test_phase_35_1_status_and_navigation_links_are_current():
     design = (ROOT / "docs" / "enterprise_log_collection_architecture_35_0.md").read_text(encoding="utf-8")
     phase_34 = (ROOT / "docs" / "automatic_log_collection_design_34_0.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     assert "Phase 35.1" in design and "PRECONDITION_PENDING" in design
     assert "Phase 35.1" in phase_34 and "Vector 0.60.0" in phase_34

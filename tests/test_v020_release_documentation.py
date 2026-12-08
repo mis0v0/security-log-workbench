@@ -45,7 +45,7 @@ def test_changelog_and_release_note_describe_supported_live_scope():
 
 
 def test_readme_and_checklist_keep_release_execution_separate():
-    readme = _read("README.md")
+    readme = _read("SUPPORT.md")
     checklist = _read("docs/release_checklist.md")
     gate = _read("docs/live_monitoring_release_gate_18.md")
     assert "v0.3.0 Release" in readme

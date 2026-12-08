@@ -16,5 +16,5 @@ def test_phase_32_4_records_remote_local_and_human_evidence_separately():
         assert expected in record
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     assert "multi_source_acceptance_32_4.md" in index
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     assert "multi_source_acceptance_32_4.md" in readme

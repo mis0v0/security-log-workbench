@@ -36,7 +36,7 @@ def test_subprocess_smoke_failures_report_only_closed_stage_and_category():
 
 def test_phase_34_design_and_readme_keep_runtime_and_remote_collection_unimplemented():
     design = (ROOT / "docs/automatic_log_collection_design_34_0.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     assert "Phase 34.2" in design
     assert "NOT_IMPLEMENTED" in design
     assert "자동 수집은 합성 입력의 loopback TCP Syslog pilot 범위만" in readme

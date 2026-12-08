@@ -32,7 +32,7 @@ def test_runtime_record_links_linux_acceptance_without_claiming_vector_or_user_d
 
 
 def test_navigation_links_linux_reliability_record_and_preserves_scope():
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs" / "index.md").read_text(encoding="utf-8")
     assert "collector_jsonl_runtime_linux_acceptance_35_3a.md" in index
     assert "Linux" in readme and "NOT_TESTED" in readme

@@ -7,7 +7,7 @@ from app.deployment.asgi import LINUX_AUDIT_API_CREDENTIAL_FILENAME
 
 
 ROOT = Path(__file__).resolve().parents[1]
-README = ROOT / "README.md"
+README = ROOT / "SUPPORT.md"
 RELEASE = ROOT / "docs" / "release_readiness.md"
 
 
@@ -35,7 +35,7 @@ def test_primary_documents_are_nonempty_utf8_and_link_targets_exist():
 
 
 def test_readme_links_to_verified_cli_and_development_api_commands():
-    text = _read(README)
+    text = _read(ROOT / "README.md") + _read(README)
     guide = _read(ROOT / "docs/final_demo_guide.md")
     deployment = _read(ROOT / "docs/linux_audit_api_deployment_security.md")
     assert "uv sync --locked --dev" in text and "uv run pytest" in text

@@ -47,7 +47,7 @@ def test_plan_and_prior_preflight_distinguish_x86_static_from_arm64_target():
 
 
 def test_readme_and_index_report_arm64_gate_without_claiming_execution():
-    for relative in ("README.md", "docs/index.md"):
+    for relative in ("SUPPORT.md", "docs/index.md"):
         text = (ROOT / relative).read_text()
         assert "ARM64" in text
         assert "미실행" in text

@@ -1,5 +1,7 @@
 # Phase 36.9F — Brute Force Sliding Window Production 복구
 
+> **이후 변경 (2026-12-07 추가).** 이 문서의 `LOCAL_CONDITIONAL_GO` 이후 독립 재검증 [36.9G](brute_window_post_remediation_closure_36_9g.md)에서 실행 간 Context 재사용 결함으로 HOLD가 나왔고, R1–R2-R2-R2에서 보완·종결됐다. 요약은 [대표 사례](case_study_brute_force_window.md)를 본다.
+
 ## 1. Executive Summary
 
 Phase 36.9F는 36.9D에서 확인한 late-noise 미탐을 Candidate C(per-IP·계정별 sliding window)로 해결하고, 36.9E에서 확인한 Evidence·Correlation·Case 계약 충돌을 내부 typed `BruteWindowContext`로 처리한다. IP 전체 failure feature와 Password Spraying-like 정책은 그대로 유지한다. 비공개 Context는 공개 분석 dict나 API schema에 추가하지 않는다.

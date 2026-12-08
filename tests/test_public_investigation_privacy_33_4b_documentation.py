@@ -7,7 +7,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_phase_33_4b_documents_versioned_public_projection_and_limits():
     doc = (ROOT / "docs/public_investigation_privacy_33_4b.md").read_text()
     privacy = (ROOT / "docs/public_analysis_privacy.md").read_text()
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
 
     for contract in (

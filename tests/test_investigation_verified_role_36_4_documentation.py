@@ -21,7 +21,7 @@ def test_verified_source_role_record_documents_provenance_and_fallbacks():
 
 
 def test_phase_36_status_pages_point_to_verified_role_record_without_claiming_go():
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
     assert "investigation_checklist_verified_role_36_4.md" in readme
     assert "investigation_checklist_verified_role_36_4.md" in index

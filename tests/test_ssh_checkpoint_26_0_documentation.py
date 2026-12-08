@@ -20,7 +20,7 @@ def test_ssh_checkpoint_documented_scope_and_privacy() -> None:
 
 
 def test_readme_links_ssh_checkpoint_and_historical_manual_setup() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     assert "docs/ssh_checkpoint_recovery_26_0.md" in readme
     assert "설정 마법사는 아직 SSH 설정을 만들지 않는다" in (ROOT / "docs/releases/v0.3.0.md").read_text(encoding="utf-8")
     assert "명시적 v1 SSH" in (ROOT / "docs/ssh_checkpoint_recovery_26_0.md").read_text(encoding="utf-8")

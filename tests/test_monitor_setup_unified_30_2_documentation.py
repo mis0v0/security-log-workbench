@@ -11,7 +11,7 @@ def test_unified_management_contract_and_entry_points() -> None:
     setup = (ROOT / "docs/monitor_setup_20.md").read_text(encoding="utf-8")
     ssh = (ROOT / "docs/monitor_setup_ssh_30_1.md").read_text(encoding="utf-8")
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     ci = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
     for phrase in (
         "애플리케이션 로그인 로그", "SSH 인증 로그", "--show", "--monitor",

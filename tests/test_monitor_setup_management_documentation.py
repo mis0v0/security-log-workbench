@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_readme_has_simple_default_flow_and_explicit_limits() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     assert "uv run python -m app.monitor_setup\nuv run python -m app.local_web --monitor" in readme
     assert "uv run python -m app.monitor_setup --show" in readme
     assert "uv run python -m app.monitor_setup --delete" in readme

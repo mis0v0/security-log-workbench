@@ -116,7 +116,7 @@ def test_future_boundaries_threats_retention_and_research_are_explicit() -> None
 
 
 def test_readme_roadmap_distinguishes_setup_core_from_unimplemented_features() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     design = (ROOT / "docs/local_collector_v030_design.md").read_text(encoding="utf-8")
     assert "local_collector_v030_design.md" in index

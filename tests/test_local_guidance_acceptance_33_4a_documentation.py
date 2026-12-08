@@ -8,7 +8,7 @@ def test_acceptance_record_preserves_exact_ci_and_privacy_no_go():
     report = (ROOT / "docs/local_investigation_guidance_acceptance_33_4a.md").read_text()
     phase = (ROOT / "docs/local_investigation_guidance_33_4.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     for marker in (
         "Final disposition: `NO_GO`", "098e652f41963ad18dc2d1ffa623c7ed772a52d8",
         "40159254345", "2,661 passed, 2 existing deprecation warnings",

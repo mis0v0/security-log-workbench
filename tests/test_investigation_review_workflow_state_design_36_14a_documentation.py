@@ -78,7 +78,7 @@ def test_review_workflow_design_has_closed_dto_privacy_transitions_and_rollback_
 def test_review_workflow_design_is_indexed_and_readme_links_without_exceeding_size_contract():
     text = DOCUMENT.read_text()
     index = (ROOT / "docs/index.md").read_text()
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
 
     assert "investigation_review_workflow_state_design_36_14a.md" in index
     assert "investigation_review_workflow_state_design_36_14a.md" in readme

@@ -38,5 +38,5 @@ def test_release_and_product_docs_distinguish_phase8_from_historical_baseline():
     assert "clean checkout" in checklist
     assert "[ ] Phase 8 기능 커밋 이후" in checklist
     assert "원래 path/query" in _read("docs/public_analysis_privacy.md")
-    assert "SQL Injection-like" in _read("README.md")
+    assert "SQL Injection-like" in _read("SUPPORT.md")
     assert "79개" in _read("CHANGELOG.md")

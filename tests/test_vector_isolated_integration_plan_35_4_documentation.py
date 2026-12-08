@@ -48,7 +48,7 @@ def test_acceptance_record_is_updated_only_with_confirmed_remote_evidence() -> N
 
 
 def test_project_entry_points_link_the_new_plan_and_preserve_no_go() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
     for text in (readme, index):
         assert "vector_isolated_integration_plan_35_4.md" in text

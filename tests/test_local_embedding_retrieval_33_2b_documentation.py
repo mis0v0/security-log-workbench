@@ -53,7 +53,7 @@ def test_model_and_runtime_manifests_pin_only_expected_artifact_metadata():
 
 def test_roadmap_and_readme_distinguish_pilot_from_product_integration():
     index = (ROOT / "docs/index.md").read_text(encoding="utf-8")
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     design = (ROOT / "docs/local_ai_investigation_assistant_33_0.md").read_text(
         encoding="utf-8"
     )

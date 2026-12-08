@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_phase_33_1_docs_keep_internal_only_and_ai_roadmap_boundaries():
     record = (ROOT / "docs/local_ai_lexical_retrieval_33_1.md").read_text()
     design = (ROOT / "docs/local_ai_investigation_assistant_33_0.md").read_text()
-    readme = (ROOT / "README.md").read_text()
+    readme = (ROOT / "SUPPORT.md").read_text()
     index = (ROOT / "docs/index.md").read_text()
     for text in (
         "internal/test-only baseline 구현·검증 완료",

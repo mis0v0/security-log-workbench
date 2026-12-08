@@ -64,7 +64,7 @@ def test_33_3f_capacity_calculation_is_repeatable_and_reserves_space():
 
 
 def test_33_3f_roadmaps_reference_the_followup_and_preserve_no_model_execution():
-    for relative in ("README.md", "docs/index.md", "docs/local_llm_artifact_closure_33_3e.md"):
+    for relative in ("SUPPORT.md", "docs/index.md", "docs/local_llm_artifact_closure_33_3e.md"):
         text = (ROOT / relative).read_text(encoding="utf-8")
         assert "local_llm_acquisition_environment_33_3f.md" in text
     doc = (ROOT / "docs/local_llm_acquisition_environment_33_3f.md").read_text(encoding="utf-8")

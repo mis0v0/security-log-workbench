@@ -10,7 +10,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_readme_usage_and_boundaries() -> None:
-    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    readme = (ROOT / "SUPPORT.md").read_text(encoding="utf-8")
     assert "python -m app.monitor_setup" in readme
     assert "python -m app.local_web --monitor" in readme
     assert "python -m app.monitor_setup --show" in readme
