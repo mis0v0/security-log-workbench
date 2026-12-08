@@ -9,16 +9,21 @@
 이 저장소의 문서 대부분은 단계(Phase)별 작업 기록이다. 처음 읽는다면 아래 세 갈래 중 하나에서 시작한다. **기준** 표시는 같은 주제의 문서가 여럿일 때 먼저 읽을 문서이며, 나머지는 당시 시점과 검증 범위를 보존한 원본 기록이다.
 
 1. **입문·시연** — [README](../README.md) → [로컬 웹 시연](final_demo_guide.md)(**기준**: 실행·시연 절차) → [대표 문제 해결 사례](case_study_brute_force_window.md)
-2. **구현·검증** — [합성 탐지 평가](detection_evaluation.md)(**기준**: `uv run python -m app.evaluation` 기준선과 현재 계약) · [공개 분석 projection과 개인정보](public_analysis_privacy.md)(**기준**: 공개 출력 경계) · [incident case/Timeline](incident_case_timeline_design.md) · [웹 공격 관찰](web_attack_observation_design.md) · [v0.4.0 릴리스 노트](releases/v0.4.0.md)(**기준**: 현재 릴리스; [release readiness](release_readiness.md)는 v0.1.0 당시의 역사적 감사)
+2. **구현·검증** — [합성 탐지 평가](detection_evaluation.md)(**기준**: `uv run python -m app.evaluation` 기준선과 현재 계약) · [공개 분석 projection과 개인정보](public_analysis_privacy.md)(**기준**: 공개 출력 경계) · [incident case/Timeline](incident_case_timeline_design.md) · [웹 공격 관찰](web_attack_observation_design.md) · [v0.4.0 릴리스 노트](releases/v0.4.0.md)(역사적 릴리스 기록; [release readiness](release_readiness.md)는 v0.1.0 당시의 역사적 감사)
 3. **단계별 연구 기록** — 대표 사례의 원본 기록 순서(모두 2026-10-30 커밋, 합성·로컬 검증 범위):
    [36.9C 미탐 발견](detector_accuracy_evaluation_36_9c.md) → [36.9D 정책 비교](brute_force_window_semantics_evaluation_36_9d.md) → [36.9E 소비자 계약](brute_force_evidence_correlation_contract_36_9e.md) → [36.9F Production 수정](brute_force_sliding_window_production_remediation_36_9f.md) → [36.9G 재검증 HOLD](brute_window_post_remediation_closure_36_9g.md) → [R1](brute_window_run_ownership_remediation_36_9g_r1.md) → [R2 HOLD](brute_window_context_ownership_closure_36_9g_r2.md) → [R2-R1](analysis_owner_unique_binding_remediation_36_9g_r2_r1.md) → [R2-R2 HOLD](analysis_owner_independent_closure_36_9g_r2_r2.md) → [R2-R2-R1](trusted_analysis_provenance_boundary_remediation_36_9g_r2_r2_r1.md) → [R2-R2-R2 종결](trusted_analysis_provenance_independent_closure_36_9g_r2_r2_r2.md).
    같은 방식의 후속 연구는 Password Spray(36.10B 계열, Production 정책 변경 보류)와 아래 주제별 목록에 있다.
 
 아래 주제별 목록은 기존 분류를 그대로 보존한다. 일부 항목은 주제와 다른 절에 놓여 있다(예: 36.9G 계열은 "개발·보안 검증 기록", 입력 품질·검토 큐 UI는 "로그 형식 호환성"). 위 경로를 우선 사용한다.
 
-## 시작·사용·릴리스
+## 실행과 출력
 
 - [로컬 웹 시연](final_demo_guide.md) · [HTML 조사 보고서](html_investigation_report_design.md)
+
+## 릴리스 및 설치 기록
+
+아래 릴리스 노트와 체크리스트는 해당 버전의 검증 범위를 보존한다. 당시 저장소 이름과 명령이 남아 있다. 현재 실행 경로는 [빠른 시작](../README.md), 설치와 배포 상태는 [지원 범위](../SUPPORT.md)를 따른다.
+
 - [v0.4.0 릴리스 노트](releases/v0.4.0.md) · [v0.3.0](releases/v0.3.0.md) · [v0.2.0](releases/v0.2.0.md) · [v0.1.0](releases/v0.1.0.md)
 - [릴리스 체크리스트](release_checklist.md) · [release readiness](release_readiness.md)
 

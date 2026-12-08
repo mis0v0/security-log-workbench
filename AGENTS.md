@@ -1,4 +1,4 @@
-# AI Security Log Analyzer
+# Security Log Workbench
 
 ## Project Purpose
 

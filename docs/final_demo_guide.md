@@ -1,4 +1,4 @@
-# AI Security Log Analyzer 최종 시연 가이드
+# Security Log Workbench 최종 시연 가이드
 
 ## 1. 시연 목적
 
@@ -6,7 +6,7 @@
 
 ## 2. 사전 조건
 
-- 저장소 루트에서 실행합니다.
+- [README의 빠른 시작](../README.md)에 따라 PRIVATE 저장소에 접근하고 새 checkout의 루트에서 실행합니다.
 - Python 3.12 이상과 uv가 설치되어 있어야 합니다.
 - `uv sync --locked --dev`가 성공해야 합니다.
 - `investigation.html`이 없어야 합니다. writer는 기존 파일을 덮어쓰지 않습니다.

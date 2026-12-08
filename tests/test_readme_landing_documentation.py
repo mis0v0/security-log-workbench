@@ -47,13 +47,13 @@ def test_readme_is_short_and_starts_with_a_working_quick_start():
     lines = text.splitlines()
     assert len(lines) <= 127  # At least 60% shorter than the 318-line baseline.
     assert len(text.encode("utf-8")) <= 17_000
-    assert lines[0] == "# Security Log Investigation Workbench"
+    assert lines[0] == "# Security Log Workbench"
     quick_line = lines.index("## 빠른 시작") + 1
     assert quick_line <= 60
     quick = text.split("## 빠른 시작", 1)[1].split("## 결과 해석과 보안 상태", 1)[0]
     for command in (
-        "git clone https://github.com/mis0v0/ai-security-log-analyzer.git",
-        "cd ai-security-log-analyzer", "uv sync --locked --dev",
+        "git clone https://github.com/mis0v0/security-log-workbench.git",
+        "cd security-log-workbench", "uv sync --locked --dev",
         "uv run python -m app.local_web", "http://127.0.0.1:8000/", "Ctrl+C",
     ):
         assert command in quick
@@ -65,7 +65,7 @@ def test_readme_keeps_security_and_release_boundaries():
     text = _text(README) + _text(ROOT / "SUPPORT.md")
     for term in (
         "방어 목적의 로컬 조사 보조 도구", "v0.3.0 Release",
-        "https://github.com/mis0v0/ai-security-log-analyzer/releases/tag/v0.3.0",
+        "https://github.com/mis0v0/security-log-workbench/releases/tag/v0.3.0",
         "source checkout", "wheel·PyPI", "127.0.0.1",
         "외부 LLM을 호출하지 않습니다", "원본 로그·credential·개인정보",
         "공개 Issue", "secure erase", "exactly-once", "무유실",
