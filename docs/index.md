@@ -24,7 +24,16 @@
 
 아래 릴리스 노트와 체크리스트는 해당 버전의 검증 범위를 보존한다. 당시 저장소 이름과 명령이 남아 있다. 현재 실행 경로는 [빠른 시작](../README.md), 설치와 배포 상태는 [지원 범위](../SUPPORT.md)를 따른다.
 
-- [v0.4.0 릴리스 노트](releases/v0.4.0.md) · [v0.3.0](releases/v0.3.0.md) · [v0.2.0](releases/v0.2.0.md) · [v0.1.0](releases/v0.1.0.md)
+아래 버전에는 GitHub Release 기록이 있었으며 첨부 배포 artifact는 없었다. 버전의 소스는 Git tag와 대상 커밋으로 식별한다. 검증 근거는 저장소 안의 버전별 노트에서 읽을 수 있다.
+
+| 버전 기록 | 태그 객체 SHA | 대상 커밋 SHA |
+| --- | --- | --- |
+| [v0.1.0](releases/v0.1.0.md) | ea6e68892e989368d9e02f2cd9e4481b050d14be | b06803b3267afe34d993e767ab0e4203eb1fca8b |
+| [v0.2.0](releases/v0.2.0.md) | 8a2e355ee49a637b8fcf29e384dfb3a9dfc051d3 | 2520e317475f96d48b4bfeef8f7ee04d63720308 |
+| [v0.3.0](releases/v0.3.0.md) | 105aca2f2bc7c70c85a2b84165c833bd876c7df7 | a1b779ae857b885212352394ed72bc24ee5ce0b2 |
+| [v0.4.0](releases/v0.4.0.md) | 855a92827a605805b62c627ed719958620150ec4 | eecd6ee1cda0545e34b01c42e1a2163a899bcc27 |
+
+[당시 자체 프로젝트 MIT 고지](licenses/historical-project-mit.txt) · [현재 적용 범위와 제3자 고지](../SUPPORT.md#저장소-이용과-제3자-고지)
 - [릴리스 체크리스트](release_checklist.md) · [release readiness](release_readiness.md)
 
 ## 로그 형식 호환성

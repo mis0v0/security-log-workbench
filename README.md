@@ -55,4 +55,4 @@ uv run python -m app.local_web
 
 ## 문서
 
-[문서 지도](docs/index.md) · [연구 인덱스](docs/research_index.md) · [라이선스](LICENSE)
+[문서 지도](docs/index.md) · [연구 인덱스](docs/research_index.md)

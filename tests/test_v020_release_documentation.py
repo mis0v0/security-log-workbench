@@ -17,7 +17,7 @@ def test_version_and_lock_metadata_have_one_project_source():
     own = [package for package in lock["package"] if package["name"] == project["name"]]
     assert len(own) == 1
     assert project["version"] == own[0]["version"] == "0.4.0"
-    assert project["license"] == "MIT"
+    assert "license" not in project
     assert _read("docs/releases/v0.1.0.md").startswith("# v0.1.0 로컬 릴리스 노트\n")
 
 
@@ -48,7 +48,7 @@ def test_readme_and_checklist_keep_release_execution_separate():
     readme = _read("SUPPORT.md")
     checklist = _read("docs/release_checklist.md")
     gate = _read("docs/live_monitoring_release_gate_18.md")
-    assert "v0.3.0 Release" in readme
+    assert "[v0.3.0 노트](docs/releases/v0.3.0.md)" in readme
     index = _read("docs/index.md")
     assert "releases/v0.2.0.md" in index
     assert "releases/v0.1.0.md" in index

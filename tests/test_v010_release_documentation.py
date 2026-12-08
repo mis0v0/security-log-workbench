@@ -14,7 +14,7 @@ def _text(path: str) -> str:
 def test_historical_v010_note_and_locked_source_checkout_commands():
     project = tomllib.loads(_text("pyproject.toml"))
     assert _text("docs/releases/v0.1.0.md").startswith("# v0.1.0 로컬 릴리스 노트\n")
-    assert project["project"]["license"] == "MIT"
+    assert "license" not in project["project"]
     assert project["project"]["requires-python"].startswith(">=3.12")
     readme = _text("README.md")
     note = _text("docs/releases/v0.1.0.md")
@@ -58,11 +58,12 @@ def test_changelog_security_and_release_gates_do_not_claim_publication():
     assert "Safari" in checklist and "- [ ]" in checklist
     assert "GitHub Release" in checklist and "PyPI" in checklist
     assert "수행하지 않았다" in checklist
-    license_text = _text("LICENSE")
+    license_text = _text("docs/licenses/historical-project-mit.txt")
     assert license_text.startswith("The MIT License\n")
     assert "Copyright (c) 2026 misosos" in license_text
     assert "THE SOFTWARE IS PROVIDED “AS IS”" in license_text
-    assert "LICENSE 파일이 없어" not in _text("SUPPORT.md")
+    assert not (ROOT / "LICENSE").exists()
+    assert "과거 MIT로 제공된 버전의 이용 허락에는 영향이 없다" in _text("SUPPORT.md")
 
 
 def test_artifact_ignore_is_narrow_and_ci_has_no_release_authority():

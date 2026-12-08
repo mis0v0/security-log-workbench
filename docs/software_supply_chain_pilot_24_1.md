@@ -4,7 +4,7 @@
 
 ## 시작·환경·범위
 
-시작 `main`과 `origin/main`은 `a6a0c6309ca8f552d73e5c430bcadbf96b17c0cc`, clean·behind 0/ahead 0이었다. [해당 CI](https://github.com/misosos/ai-security-log-analyzer/actions/runs/39102909728)는 completed/success다. 변경 전 macOS 전체 pytest **2,279 passed, 기존 deprecation 경고 2개**. 공개 v0.2.0 tag peeled SHA `2520e317475f96d48b4bfeef8f7ee04d63720308`, [정식 Release](https://github.com/misosos/ai-security-log-analyzer/releases/tag/v0.2.0)는 draft/prerelease false·별도 asset 0개로 불변이다. Phase 23.5 Ubuntu [CI](https://github.com/misosos/ai-security-log-analyzer/actions/runs/39101912404)는 locked wheel-only 설치, Schemathesis focused 및 전체 2,276 passed에 포함된 Hypothesis suite를 통과해 최종 GO다.
+시작 `main`과 `origin/main`은 `a6a0c6309ca8f552d73e5c430bcadbf96b17c0cc`, clean·behind 0/ahead 0이었다. [해당 CI](https://github.com/misosos/ai-security-log-analyzer/actions/runs/39102909728)는 completed/success다. 변경 전 macOS 전체 pytest **2,279 passed, 기존 deprecation 경고 2개**. 공개 v0.2.0 tag peeled SHA `2520e317475f96d48b4bfeef8f7ee04d63720308`, [v0.2.0 버전 기록](releases/v0.2.0.md)의 당시 정식 Release는 draft/prerelease false·별도 asset 0개로 불변이다. Phase 23.5 Ubuntu [CI](https://github.com/misosos/ai-security-log-analyzer/actions/runs/39101912404)는 locked wheel-only 설치, Schemathesis focused 및 전체 2,276 passed에 포함된 Hypothesis suite를 통과해 최종 GO다.
 
 검증 호스트는 **macOS arm64**, uv `0.11.26`, OSV-Scanner `2.7.0`/osv-scalibr `0.5.3`이다. Ubuntu x86_64 artifact는 취득·검증했으나 **Ubuntu에서 실행하지 않았다**. 제품은 source-checkout 설치이고 flat-layout `uv build` 경계, runtime 직접 6개와 dev 직접 Hypothesis·pytest·Schemathesis, optional group 없음은 유지된다. 임시 합성 SBOM과 공개 `uv.lock`의 사본만 스캔했다. 원본 로그·설정·checkpoint·홈 자료는 대상이 아니었다.
 
