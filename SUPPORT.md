@@ -72,7 +72,7 @@ Access 입력은 기존 CLF/Combined와 명시적 `asla-nginx-access-v1` JSON �
 - 자동 수집은 합성 입력의 loopback TCP Syslog pilot 범위만 검증했습니다. 원격·실제 사용자 로그 수집은 지원하지 않습니다. JSON Lines adapter core와 제한된 Ubuntu acceptance만 통과했고 실제 사용자 로그 수집과 조직 운영은 계속 지원하지 않습니다. Vector 0.60.0 archive는 정적 검사만 완료했고 ARM64 미실행·`USER_ACTION_REQUIRED`/`ISOLATION_BLOCKED`, config/wire `NOT_TESTED`, credential 형태 문자열 3건 `UNRESOLVED`입니다. Vector 실제 연동·Vector 실행은 `NO_GO`입니다. [collector](docs/automatic_log_collection_design_34_0.md) · [management acceptance](docs/loopback_tcp_syslog_management_acceptance_34_5.md) · [pair 안정성](docs/pair_truncation_stability_35_4a1.md) · [Vector](docs/vector_isolated_integration_plan_35_4.md)
 - 공개 HTML 보고서는 제한된 projection을 사용합니다. [제한된 내부 조사 보고서](docs/trusted_analyst_report_design_33_5a.md)와 [합성 pilot](docs/trusted_analyst_report_pilot_33_5b.md)은 실제 사용자 자료 export·조직 운영 미승인입니다. 파일은 자동 암호화되지 않습니다.
 - 공개 개인정보 회귀와 이전 응답 migration은 [Phase 33.4B](docs/public_investigation_privacy_33_4b.md), Safari 범위는 [33.4C](docs/public_investigation_privacy_acceptance_33_4c.md)에 기록했습니다. 작업공간·입력 품질 검수는 합성 범위입니다. [입력 품질](docs/input_quality_summary_backend_core_36_12a.md) · [문서 지도](docs/index.md)
-- [v0.4.0 노트](docs/releases/v0.4.0.md)는 로컬 릴리스 기록이며 [v0.3.0 노트](docs/releases/v0.3.0.md), [v0.3.0 Release](https://github.com/mis0v0/security-log-workbench/releases/tag/v0.3.0), [Safari 기록](docs/v030_safari_acceptance_27_1.md)은 이전 기록입니다. 역사적 `CONDITIONAL_GO`는 현재 Production·hosted·조직 운영 승인이 아닙니다.
+- [v0.4.0 노트](docs/releases/v0.4.0.md)는 로컬 릴리스 기록이며 [v0.3.0 노트](docs/releases/v0.3.0.md), [Safari 기록](docs/v030_safari_acceptance_27_1.md)은 이전 기록입니다. 역사적 `CONDITIONAL_GO`는 현재 Production·hosted·조직 운영 승인이 아닙니다.
 
 </details>
 
@@ -87,7 +87,11 @@ ASLA_TEST_CHROME="/absolute/path/to/verified/chrome" npm run test:a11y
 
 브라우저 테스트 전에 [SEC-2 플랫폼별 Chrome 검증 절차](docs/ui_accessibility_axe_pilot_28_1.md#sec-2-브라우저-공급망)를 확인한다.
 
-평가는 작은 합성 시나리오의 고정 기대 결과이며 실제 운영환경 탐지율이 아닙니다. [문서 지도](docs/index.md) · [시연 안내](docs/final_demo_guide.md) · [탐지 평가](docs/detection_evaluation.md) · [개인정보](docs/public_analysis_privacy.md) · [변경 이력](CHANGELOG.md) · [보안 신고](SECURITY.md) · [MIT License](LICENSE)
+평가는 작은 합성 시나리오의 고정 기대 결과이며 실제 운영환경 탐지율이 아닙니다. [문서 지도](docs/index.md) · [시연 안내](docs/final_demo_guide.md) · [탐지 평가](docs/detection_evaluation.md) · [개인정보](docs/public_analysis_privacy.md) · [변경 이력](CHANGELOG.md) · [보안 신고](SECURITY.md)
+
+## 저장소 이용과 제3자 고지
+
+개인 보안 엔지니어링 포트폴리오로 관리한다. 현재 자체 프로젝트에 새로운 MIT 이용 허락을 제공하지 않는다. 과거 MIT로 제공된 버전의 이용 허락에는 영향이 없다. [과거 MIT 본문과 저작권 고지](docs/licenses/historical-project-mit.txt)는 해당 버전의 기록이다. 포함된 아이콘에는 [Lucide ISC 및 Feather MIT 고지](docs/licenses/lucide-static-1.59.0-LICENSE)가 적용되며 의존성에는 각각의 라이선스가 적용된다.
 
 ## 현재 검증과 알려진 한계
 

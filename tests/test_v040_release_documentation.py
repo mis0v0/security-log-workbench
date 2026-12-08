@@ -86,7 +86,13 @@ def test_v040_release_lock_and_current_security_updates():
 
 def test_old_release_notes_and_changelog_entries_are_unchanged():
     for version, digest in OLD_RELEASE_SHA256.items():
-        assert _sha256((ROOT / f"docs/releases/{version}.md").read_bytes()) == digest
+        note = (ROOT / f"docs/releases/{version}.md").read_bytes()
+        if version in {"v0.1.0", "v0.2.0"}:
+            # Permit only the link relocation. Keep the original evidence digest.
+            archived_link = b"[MIT](../licenses/historical-project-mit.txt)"
+            assert note.count(archived_link) == 1
+            note = note.replace(archived_link, b"[MIT](../../LICENSE)", 1)
+        assert _sha256(note) == digest
     changelog = _read("CHANGELOG.md")
     assert changelog.index("## [0.4.0]") < changelog.index("## [0.3.0]")
     assert _sha256(changelog[changelog.index("## [0.3.0]"):].encode()) == OLD_CHANGELOG_SHA256
@@ -120,7 +126,7 @@ def test_readme_map_and_checklist_link_release_without_claiming_publication():
     index = _read("docs/index.md")
     checklist = _read("docs/release_checklist.md")
     assert "v0.4.0 노트" in readme and "docs/releases/v0.4.0.md" in readme
-    assert "v0.3.0 Release" in readme
+    assert "[v0.3.0 노트](docs/releases/v0.3.0.md)" in readme
     assert "releases/v0.4.0.md" in index
     assert "ui_safari_acceptance_28_5.md" in index
     assert "## v0.4.0 로컬 릴리스 후보" in checklist

@@ -64,8 +64,8 @@ def test_readme_is_short_and_starts_with_a_working_quick_start():
 def test_readme_keeps_security_and_release_boundaries():
     text = _text(README) + _text(ROOT / "SUPPORT.md")
     for term in (
-        "방어 목적의 로컬 조사 보조 도구", "v0.3.0 Release",
-        "https://github.com/mis0v0/security-log-workbench/releases/tag/v0.3.0",
+        "방어 목적의 로컬 조사 보조 도구", "[v0.3.0 노트](docs/releases/v0.3.0.md)",
+        "INSTALL_HOLD", "docs/licenses/lucide-static-1.59.0-LICENSE",
         "source checkout", "wheel·PyPI", "127.0.0.1",
         "외부 LLM을 호출하지 않습니다", "원본 로그·credential·개인정보",
         "공개 Issue", "secure erase", "exactly-once", "무유실",
@@ -74,6 +74,10 @@ def test_readme_keeps_security_and_release_boundaries():
         "로그인 성공은 공격 성공", "HTTP 200", "결과가 없다고 안전한 것은 아닙니다",
     ):
         assert term.lower() in text.lower()
+    assert not re.search(
+        r"github\.com/(?:mis0v0|misosos)/(?:security-log-workbench|ai-security-log-analyzer)/releases(?:[/#?)\s]|$)",
+        text,
+    )
     for transient in (
         "현재 CI 대기 중", "아직 push하지 않았다", "다음 커밋에서",
         "ahead/behind", "origin/main...HEAD", "queued", "in_progress",
@@ -88,4 +92,6 @@ def test_readme_and_map_have_reachable_exact_case_links():
     for name in ("SUPPORT.md", "docs/architecture.md", "docs/research_index.md",
                  "docs/case_study_brute_force_window.md", "docs/final_demo_guide.md"):
         _assert_local_links(ROOT / name)
+    for version in ("0.1.0", "0.2.0", "0.3.0", "0.4.0"):
+        _assert_local_links(ROOT / f"docs/releases/v{version}.md")
     assert "README.md" in _text(INDEX)

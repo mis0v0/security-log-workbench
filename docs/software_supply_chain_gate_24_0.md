@@ -4,7 +4,7 @@
 
 ## 시작점과 현재 자산
 
-시작 `main`/`origin/main`은 `56148be8ecd9abd77a7c01d6b447eba7535a6f4a`, clean·behind 0/ahead 0이었다. [해당 SHA의 Ubuntu CI](https://github.com/misosos/ai-security-log-analyzer/actions/runs/39101912404)는 completed/success다. `uv sync --dev --locked --no-build`, Phase 23.5 Schemathesis focused 및 전체 **2,276 passed, 기존 경고 2개**가 성공했다. Hypothesis property는 별도 CI step이 아니라 이 전체 회귀에 포함된다. 공개 v0.2.0 [Release](https://github.com/misosos/ai-security-log-analyzer/releases/tag/v0.2.0)는 정식·asset 0개이며 tag target은 `2520e317475f96d48b4bfeef8f7ee04d63720308`로 불변이다. 변경 전 로컬 전체 pytest도 2,276 passed, 동일 경고 2개였다. Phase 23.5는 이 Ubuntu 검증 범위에서 최종 **GO**다.
+시작 `main`/`origin/main`은 `56148be8ecd9abd77a7c01d6b447eba7535a6f4a`, clean·behind 0/ahead 0이었다. [해당 SHA의 Ubuntu CI](https://github.com/misosos/ai-security-log-analyzer/actions/runs/39101912404)는 completed/success다. `uv sync --dev --locked --no-build`, Phase 23.5 Schemathesis focused 및 전체 **2,276 passed, 기존 경고 2개**가 성공했다. Hypothesis property는 별도 CI step이 아니라 이 전체 회귀에 포함된다. 공개 [v0.2.0](releases/v0.2.0.md)의 당시 Release는 정식·asset 0개이며 tag target은 `2520e317475f96d48b4bfeef8f7ee04d63720308`로 불변이다. 변경 전 로컬 전체 pytest도 2,276 passed, 동일 경고 2개였다. Phase 23.5는 이 Ubuntu 검증 범위에서 최종 **GO**다.
 
 | 현재 자산 | 관찰된 계약 | 검증 범위 |
 | --- | --- | --- |
