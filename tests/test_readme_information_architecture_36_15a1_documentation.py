@@ -19,7 +19,7 @@ def test_readme_leads_with_product_value_workflow_and_synthetic_screen():
     text = _text(README)
     lines = text.splitlines()
 
-    assert lines[0] == "# Security Log Investigation Workbench"
+    assert lines[0] == "# Security Log Workbench"
     assert "방어 목적의 로컬 조사 보조 도구" in "\n".join(lines[:12])
     assert "docs/images/review-queue-36-13a1/01-desktop-default-1440.png" in text
     assert "합성 데이터 화면" in "\n".join(lines[:24])

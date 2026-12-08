@@ -72,7 +72,7 @@ Access 입력은 기존 CLF/Combined와 명시적 `asla-nginx-access-v1` JSON �
 - 자동 수집은 합성 입력의 loopback TCP Syslog pilot 범위만 검증했습니다. 원격·실제 사용자 로그 수집은 지원하지 않습니다. JSON Lines adapter core와 제한된 Ubuntu acceptance만 통과했고 실제 사용자 로그 수집과 조직 운영은 계속 지원하지 않습니다. Vector 0.60.0 archive는 정적 검사만 완료했고 ARM64 미실행·`USER_ACTION_REQUIRED`/`ISOLATION_BLOCKED`, config/wire `NOT_TESTED`, credential 형태 문자열 3건 `UNRESOLVED`입니다. Vector 실제 연동·Vector 실행은 `NO_GO`입니다. [collector](docs/automatic_log_collection_design_34_0.md) · [management acceptance](docs/loopback_tcp_syslog_management_acceptance_34_5.md) · [pair 안정성](docs/pair_truncation_stability_35_4a1.md) · [Vector](docs/vector_isolated_integration_plan_35_4.md)
 - 공개 HTML 보고서는 제한된 projection을 사용합니다. [제한된 내부 조사 보고서](docs/trusted_analyst_report_design_33_5a.md)와 [합성 pilot](docs/trusted_analyst_report_pilot_33_5b.md)은 실제 사용자 자료 export·조직 운영 미승인입니다. 파일은 자동 암호화되지 않습니다.
 - 공개 개인정보 회귀와 이전 응답 migration은 [Phase 33.4B](docs/public_investigation_privacy_33_4b.md), Safari 범위는 [33.4C](docs/public_investigation_privacy_acceptance_33_4c.md)에 기록했습니다. 작업공간·입력 품질 검수는 합성 범위입니다. [입력 품질](docs/input_quality_summary_backend_core_36_12a.md) · [문서 지도](docs/index.md)
-- [v0.4.0 노트](docs/releases/v0.4.0.md)는 로컬 릴리스 기록이며 [v0.3.0 노트](docs/releases/v0.3.0.md), [v0.3.0 Release](https://github.com/mis0v0/ai-security-log-analyzer/releases/tag/v0.3.0), [Safari 기록](docs/v030_safari_acceptance_27_1.md)은 이전 기록입니다. 역사적 `CONDITIONAL_GO`는 현재 Production·hosted·조직 운영 승인이 아닙니다.
+- [v0.4.0 노트](docs/releases/v0.4.0.md)는 로컬 릴리스 기록이며 [v0.3.0 노트](docs/releases/v0.3.0.md), [v0.3.0 Release](https://github.com/mis0v0/security-log-workbench/releases/tag/v0.3.0), [Safari 기록](docs/v030_safari_acceptance_27_1.md)은 이전 기록입니다. 역사적 `CONDITIONAL_GO`는 현재 Production·hosted·조직 운영 승인이 아닙니다.
 
 </details>
 
@@ -91,8 +91,10 @@ ASLA_TEST_CHROME="/absolute/path/to/verified/chrome" npm run test:a11y
 
 ## 현재 검증과 알려진 한계
 
+- [포트폴리오 문서 기준 Push CI](https://github.com/mis0v0/security-log-workbench/actions/runs/47982603263)는 b1f21feccee4344353afd469885db02750a3109a에서 Ubuntu 4381 passed / 2 warnings와 Chromium axe 6회 위반 0건을 기록했다.
+
 - **INSTALL_HOLD.** 개발자 source checkout은 합성 입력 재현용이다. 일반 설치와 배포는 보류한다.
-- [기준 main Push CI](https://github.com/mis0v0/ai-security-log-analyzer/actions/runs/47862479273)는 6298f99848ae68bfaf4128ada393db8df3c2fd1e에서 Ubuntu 4381 passed / 2 warnings, Chromium axe 6회 위반 0건을 기록했다. 새 문서 커밋의 CI와 구분한다.
+- [기준 main Push CI](https://github.com/mis0v0/security-log-workbench/actions/runs/47862479273)는 6298f99848ae68bfaf4128ada393db8df3c2fd1e에서 Ubuntu 4381 passed / 2 warnings, Chromium axe 6회 위반 0건을 기록했다. 새 문서 커밋의 CI와 구분한다.
 - [CI의 AppArmor 설정](.github/workflows/ci.yml)은 GitHub-hosted runner에서 해시를 검증한 Chrome 경로에만 비특권 사용자 namespace를 허용한다. 전역 제한과 Chrome 샌드박스는 유지한다. 예외가 붙은 브라우저 프로세스에는 해당 AppArmor 제한이 완화되므로 바이너리와 경로의 무결성이 중요하다. 로컬이나 운영 환경에 적용할 절차로 제공하지 않는다.
 - IP 없는 이벤트는 IP별 분석에서 제외된다. 동일 IP도 사용자나 장치 식별자가 아니다. 공유 IP나 중복 수집은 집계 결과에 영향을 준다.
 - 합성 라벨은 패턴 관찰 수준이다. 46개 평가의 운영 맥락상 오경보 후보는 7건이며 실제 운영 오경보율은 측정하지 않았다.
