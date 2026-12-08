@@ -86,7 +86,7 @@ _SOURCE_VERSION_PINS = (
     (('app', 'loader'), 'linux_audit_loader.py', 'f2f2f54d7f592dcc705a56c8d0852d2a3051491566901675b79e531df956b59a'),
     (('app',), 'main.py', 'd66ed992159a3f5e6770c9338dd23be2b15585be58c3b4d43ef734071e78f69c'),
     (('app', 'models'), 'schemas.py', '474b0c5159add812926ea6ff563aa8c29a2ab20b045947ff9d99bf92b8dbaa1d'),
-    (('app', 'parser'), 'access_log.py', '1aaf427dfc212207ea3f7ab3e1b75738df0ebdd02fd20e9869b61b3bd5ffe3a2'),
+    (('app', 'parser'), 'access_log.py', '77b9e575225fc4481ba8694dd80a69248e4b390e540395452e0e3f03769d8ada'),
     (('app', 'parser'), 'auth_log.py', 'a6360da532cfc98e02faaa70a6b45b1795d27ad202b3f43f41fa3e33d59b1132'),
     (('app', 'parser'), 'linux_audit.py', '73a873991fc497c4488994327f2757cd797fb7f45497840e4b4c04edadb45a72'),
     (('app', 'parser'), 'registry.py', 'b670de3e785fb375108dc9309426363588c5879ce1466e65dfb5651f8104c65b'),
