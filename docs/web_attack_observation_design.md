@@ -15,7 +15,7 @@
 
 ## 파이프라인과 원래 데이터 경계
 
-NCSA access parser는 `urlsplit`으로 request target을 path/query로 나누지만 percent decoding, `+` 공백 변환, Unicode 정규화, query parameter 분해를 하지 않는다. `NormalizedEvent.raw`와 `HttpContext.path/query`는 trusted internal 입력에 남는다. 기존 Path Traversal은 반복 `unquote`로 path/query의 `../` 또는 `..\\`를 검사하며 이 의미를 바꾸지 않았다. Phase 8 웹 helper는 새 네 유형에만 적용된다. subject는 source IP, timestamp는 access line의 명시적 timezone을 UTC로 정규화한다. method/status는 원문 로그의 관찰 필드지만 성공 판정은 아니다.
+NCSA access parser는 `/`로 시작하는 origin-form target을 첫 `?`에서 path/query로 나눈다. 선행 `//`는 URI authority가 아니라 path로 보존한다([request-target 의미 보존](research/http-request-target-semantics.md)). 그 밖의 target 형식은 기존 `urlsplit` 처리를 유지한다. 두 경우 모두 percent decoding, `+` 공백 변환, Unicode 정규화, query parameter 분해를 하지 않는다. `NormalizedEvent.raw`와 `HttpContext.path/query`는 trusted internal 입력에 남는다. 기존 Path Traversal은 반복 `unquote`로 path/query의 `../` 또는 `..\\`를 검사하며 이 의미를 바꾸지 않았다. Phase 8 웹 helper는 새 네 유형에만 적용된다. subject는 source IP, timestamp는 access line의 명시적 timezone을 UTC로 정규화한다. method/status는 원문 로그의 관찰 필드지만 성공 판정은 아니다.
 
 새 helper는 target 길이 2048자, decoded 길이 2048자, subject당 입력 4096 event로 제한한다. 유효한 `%HH`만 허용하고 strict UTF-8 `unquote`를 최대 3개 encoding layer까지 적용하며 4번째 확인 pass가 안정적이어야 한다. 잘못된 percent/UTF-8, control/NUL, 초과 길이는 non-match이며 공격으로 추측하지 않는다. ASCII 대소문자만 접고 `+`는 literal로 유지하며 Unicode normalization은 하지 않는다. parser에 stable ingestion ID가 없으므로 원본 요청을 동일 timestamp·target·status 또는 동일 raw line이라는 이유로 제거하지 않는다. raw target은 탐지 근거에 저장하지 않고 고정 pattern ID·횟수·시간만 저장한다. 다른 의미의 유형은 같은 요청에서 함께 보존하며 입력 순서로 하나를 선택하지 않는다.
 

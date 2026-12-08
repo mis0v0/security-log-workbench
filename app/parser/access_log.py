@@ -173,6 +173,22 @@ def _decode_token(value: str) -> bool:
     return _decode_log_field(value) is not None
 
 
+def _split_request_target(target: str) -> tuple[str, str]:
+    """Return the logged (path, query) without reinterpreting the target.
+
+    A target beginning with "/" is origin-form (RFC 9112 3.2.1):
+    absolute-path [ "?" query ]. Its segments may be empty, so a leading "//"
+    is path data, not the URI network-path authority that urlsplit() reads.
+    The historical CLF fragment disposition is kept. Other target forms keep
+    the previous URI parsing; this does not extend their support.
+    """
+    if target.startswith("/"):
+        path, _, query = target.partition("#")[0].partition("?")
+        return path, query
+    url = urlsplit(target)
+    return url.path, url.query
+
+
 def parse_access_log(line, timezone=None):
     """Parse bounded CLF/Combined and the explicit asla-nginx-access-v1 profile.
 
@@ -227,7 +243,7 @@ def parse_access_log(line, timezone=None):
         raise ValueError("Unsupported access request syntax.") from None
     method, request_target, protocol = request_parts
     try:
-        url = urlsplit(request_target)
+        target_path, target_query = _split_request_target(request_target)
     except ValueError:
         raise ValueError("Invalid access request target.") from None
 
@@ -286,9 +302,9 @@ def parse_access_log(line, timezone=None):
         raw=line,
         http=HttpContext(
             method=method,
-            path=url.path,
+            path=target_path,
             status_code=status,
             response_size=response_size,
-            query=url.query or None,
+            query=target_query or None,
         ),
     )

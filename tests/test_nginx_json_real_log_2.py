@@ -175,12 +175,13 @@ def test_fixed_synthetic_input_reaches_existing_detectors_risk_and_safe_projecti
         request = request.replace("\\", "\\\\").replace('"', '\\"')
         timestamp = event.timestamp.strftime("%d/%b/%Y:%H:%M:%S +0000")
         reference.append(f'{event.src_ip} - - [{timestamp}] "{request}" {row["status"]} {row["body_bytes_sent"]}')
-    # CLF's existing urlsplit behavior drops a leading // authority. That
-    # legacy behavior is not reused for the new original-URI profile.
-    json_subset = tmp_path / "parity-json.log"
-    json_subset.write_text("\n".join(lines[:-1]) + "\n", encoding="utf-8")
-    clf.write_text("\n".join(reference[:-1]) + "\n", encoding="utf-8")
-    assert analyze(({"source": "access", "path": json_subset},)) == analyze(({"source": "access", "path": clf},))
+    # Both formats read an origin-form leading "//" as path data (RFC 9112
+    # 3.2.1), so parity covers every fixture row, including //assets/item.
+    clf.write_text("\n".join(reference) + "\n", encoding="utf-8")
+    clf_events = load_normalized_logs(({"source": "access", "path": clf},))
+    assert [(e.http.path, e.http.query) for e in clf_events] == [(e.http.path, e.http.query) for e in events]
+    assert ("//assets/item", "literal=%252e") in [(e.http.path, e.http.query) for e in clf_events]
+    assert analyze(({"source": "access", "path": FIXTURE},)) == analyze(({"source": "access", "path": clf},))
     public = build_analysis_response(result, 1).model_dump_json()
     html = render_investigation_report_html(build_investigation_report_projection(result))
     for canary in ("private-canary", "/download", "/catalog", "192.0.2.94", "2001:db8::97", "green%20tea"):
