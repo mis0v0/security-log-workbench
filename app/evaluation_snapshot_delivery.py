@@ -72,7 +72,7 @@ _SOURCE_VERSION_PINS = (
     (('app', 'detector'), 'brute_force.py', 'cfcbdf431a4cf37c90a04be6fddff31a450e27101c77b389c3235403ee83407f'),
     (('app', 'detector'), 'password_spray.py', 'a47e3626c05cd8c652f2e125dc92065dae9127ab0d51fc33cf044dda10cefd56'),
     (('app', 'detector'), 'shared_memory_execution.py', '41b9a36aa9b2242e2d35c74698d56a6e1c0e79c13f6877d439ad0867aa59f0f7'),
-    (('app', 'detector'), 'web_attack.py', '10c219e0f4169e8c4fac13a78a42df8ab06829cec0109d1e42dc6f694ad4f8ed'),
+    (('app', 'detector'), 'web_attack.py', 'f212598f774f029033334010893b2e47cd52b27ac5ff2f3c3e1c8ef0aee52bb0'),
     (('app', 'evaluation'), '__init__.py', '4b7f8d82a1c6e5a69c454a2f0a242b02347545923b9fdc6bf674b270c2171466'),
     (('app', 'evaluation'), 'counterfactual_analyst_report.py', '5d3e1ce29aec1144e70cdc4f043190494085c0f12c199b277d881943f8e1a557'),
     (('app', 'evaluation'), 'counterfactual_comparison.py', 'abd5b52b72ab2d518cb53c9699ffd0adbcc2c804be5638edfd1761c76ffd9a91'),

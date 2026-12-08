@@ -16,6 +16,13 @@ _SCAN_REQUEST_COUNT = 6
 _SCAN_DISTINCT_TARGETS = 6
 _SCAN_CLIENT_ERRORS = 3
 _SCAN_WINDOW_SECONDS = 60
+# 499 is not an HTTP response: nginx logs it when the client closed the connection
+# before a response header was sent (NGX_HTTP_CLIENT_CLOSED_REQUEST). It says
+# nothing about whether the target was missing or refused, so it is still a
+# request and a distinct target but not a client-error record. Wazuh rule 31141
+# excludes it from the repeated-4xx count the same way; 444 (a server-side drop)
+# stays counted. See docs/research/real-log-detection-refinement.md.
+_SCAN_UNCOUNTED_STATUSES = frozenset({499})
 _PATTERN_ORDER = (
     "SQLI_BOOLEAN_EXPRESSION", "SQLI_UNION_SELECT", "SQLI_COMMENT_SEQUENCE",
     "XSS_SCRIPT_ELEMENT", "XSS_EVENT_HANDLER", "XSS_SCRIPT_SCHEME",
@@ -170,7 +177,7 @@ def detect_web_observations(events) -> dict[str, DetectionResult]:
                 break
             window.append(request)
             distinct.add((request.path, request.query))
-            errors += 400 <= request.status < 500
+            errors += 400 <= request.status < 500 and request.status not in _SCAN_UNCOUNTED_STATUSES
         if (
             len(window) >= _SCAN_REQUEST_COUNT
             and len(distinct) >= _SCAN_DISTINCT_TARGETS

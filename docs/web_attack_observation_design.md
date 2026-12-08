@@ -24,11 +24,13 @@ NCSA access parser는 `/`로 시작하는 origin-form target을 첫 `?`에서 pa
 | SQL Injection-like | `SQLI_BOOLEAN_EXPRESSION`, `SQLI_UNION_SELECT`, `SQLI_COMMENT_SEQUENCE` | query의 quote+boolean 숫자 비교, UNION+SELECT, quote+SQL 단어+주석 같은 복합 신호. 단일 SQL 단어·quote·주석은 불충분. DB 종류와 실행은 추측하지 않음 |
 | XSS-like | `XSS_SCRIPT_ELEMENT`, `XSS_EVENT_HANDLER`, `XSS_SCRIPT_SCHEME` | query의 script 요소, 태그+event handler, script scheme. 단일 `<`, `script` 단어, asset 이름은 불충분. 응답 본문이 없어 XSS 유형·실행은 모름 |
 | Sensitive Resource Probing-like | `SENSITIVE_ENV_FILE`, `SENSITIVE_VCS_METADATA`, `SENSITIVE_CONFIG_FILE` | `.env`, `.git` metadata, 백업/설정 확장자 범주의 특정 요청. `/admin` 한 건·일반 문서는 불충분. 200/404/500 모두 파일 존재·유출을 뜻하지 않음 |
-| Web Scanning-like | `WEB_SCAN_DISTINCT_TARGETS` | 같은 IP에서 60초 이내 요청 6건, 서로 다른 canonical target 6개, 4xx 3건 이상을 모두 요구. client-error burst는 **필수** 보조 조건. 단일 404·일반 asset burst는 불충분 |
+| Web Scanning-like | `WEB_SCAN_DISTINCT_TARGETS` | 같은 IP에서 60초 이내 요청 6건, 서로 다른 canonical target 6개, 4xx 3건 이상을 모두 요구(499 제외, 아래 참조). client-error burst는 **필수** 보조 조건. 단일 404·일반 asset burst는 불충분 |
 
 동일 유형 안에 여러 category가 있으면 첫 시각, 고정 pattern 우선순위의 category 하나와 실제 matching request event 수를 출력한다. 하나의 request가 같은 유형의 여러 pattern에 맞아도 그 유형의 `request_count`에는 한 번만 센다. 이는 per-subject `DetectionResult` 한 슬롯의 현재 구조 때문이다. 같은 request의 서로 다른 유형은 각각 출력된다. Scanning의 `request_count`는 선택된 창 안의 eligible request event 수로, 같은 canonical target·시각·raw line의 반복도 각각 센다. `distinct_target_count`만 canonical `(path, query)`의 서로 다른 수다. 두 count의 의미는 다르며 원문 대상 목록·hash는 공개하지 않는다. 최종 Scanning observation은 subject당 한 건만 생성한다.
 
 Scanning은 canonical UTC로 정렬한 뒤 **가장 이른 적격 시작점에서 끝까지 포함되는 최대 60초 창**을 선택한다. 그 창이 6/6/3을 충족하면 전체 창의 count·첫/마지막 시각을 하나의 집계 관찰로 내고 중첩 창은 추가 생성하지 않는다. 첫 시작점이 미달이면 다음 시작점을 시도한다. 60초 정확한 경계는 포함하고 60초+1µs는 제외한다. 동일 시각의 요청은 집계상 별도 이벤트이며 입력 순서에 좌우되지 않는다. naive timestamp·시간 없는 요청은 새 웹 helper의 eligible request가 아니다. microsecond는 내부 normalized event에서 유지되며 파일 parser 시각은 초 단위다. 이 창 선택은 프로젝트의 결정적 집계 정책이지 외부 표준의 임계값이 아니다.
+
+`client_error_count`는 창 안의 400–499 상태 기록 중 **499를 뺀** 수다. 499는 nginx가 응답 헤더를 보내기 전에 client가 연결을 닫은 요청을 기록하려고 만든 코드(`NGX_HTTP_CLIENT_CLOSED_REQUEST`)이며 IANA에 등록된 HTTP 상태값이 아니다. 대상의 존재나 거부에 관한 서버 응답이 없으므로 오류 조건에서는 세지 않고, Wazuh rule 31141도 같은 이유로 반복 4xx 집계에서 제외한다. 499 요청도 `request_count`와 `distinct_target_count`에는 그대로 포함되며 원래 기록은 삭제하지 않는다. 444(서버가 응답 없이 연결을 닫은 결정)와 다른 4xx는 계속 센다. 서버 제품은 로그에서 관측되지 않으므로 이 규칙은 서버 종류와 무관하게 같게 적용된다. 연결 중단만으로 이루어진 탐색은 이 조건으로 관찰하지 못한다. 근거, 실제 로그 비교와 한계는 [real-log-detection-refinement](research/real-log-detection-refinement.md)에 있다.
 
 ## Risk, 사례, 공개 출력
 
