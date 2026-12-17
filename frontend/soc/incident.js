@@ -18,7 +18,7 @@ export async function showIncident(number, current) {
   const { catalog } = await api("raw");
   if (!current()) return;
   const keep = view.number === number ? view : {};
-  view = { number, tab: "graph", filter: null, list: null, alert: null, open: null, draft: null, more: false, review: null, error: "", graph: null, ...keep, detail, catalog };
+  view = { number, tab: "graph", filter: null, list: null, alert: null, open: null, draft: null, more: false, review: null, held: null, error: "", graph: null, ...keep, detail, catalog };
   document.title = `사건 #${number} - Security Log Workbench`;
   if (!view.holo) buildTools();
   draw(); refreshGraph();
@@ -33,10 +33,17 @@ function buildTools() {
   view.logs = new LogExplorer({ catalog: view.catalog, servers, incident: view.number, start: { begin: toInput(Math.floor(view.detail.begin) - 3600), end: toInput(Math.floor(view.detail.end) + 3600) },
     onLookup: (r) => { if (view !== mine) return; view.detail.lookups.push({ ...r, rows: undefined }); draw(); },
     onPin: (row) => {
-      if (!view.draft) { notice("먼저 오른쪽에서 질문의 답을 여십시오. 그러면 이 행을 근거로 추가할 수 있습니다."); return; }
-      if (!view.draft.raw_lines.some((x) => x.sha256 === row.sha256 && x.no === row.no)) view.draft.raw_lines.push({ ...row, log: view.logs.form.log });
-      notice(""); draw(); announce(`원본 ${row.no}행을 ${view.open} 근거로 추가했습니다.`);
+      const line = { ...row, log: view.logs.form.log };
+      if (!view.draft) return hold({ line, text: `${line.log} ${line.no}행` });
+      addLine(line); draw(); announce(`원본 ${row.no}행을 ${view.open} 근거로 추가했습니다.`);
     } });
+}
+
+// Evidence found before a question was opened is held until the analyst says which question it belongs to.
+const addLine = (line) => { if (!view.draft.raw_lines.some((x) => x.sha256 === line.sha256 && x.no === line.no)) view.draft.raw_lines.push(line); };
+function hold(found) {
+  view.held = found; draw(); announce(`${found.text}을 붙일 질문을 고르십시오.`);
+  $("held").scrollIntoView({ block: "nearest" }); $("held").focus({ preventScroll: true });
 }
 
 // ---- 관계 ----
@@ -88,7 +95,7 @@ function draw() {
   const d = view.detail, i = d.incident, done = ["closed", "handed_off"].includes(i.state), last = d.decisions.at(-1), server = d.assets[i.server];
   const sum = (key) => num(d.members.reduce((s, m) => s + m[key], 0));
   show(h("div", { cls: "case" },
-    h("div", { cls: "who" }, h("p", { cls: "small" }, h("a", { href: "#/queue" }, "대기열로")), h("h1", {}, `사건 #${i.id} ${server ? server.name : i.server}`),
+    h("div", { cls: "who" }, h("p", { cls: "small" }, h("a", { href: shared.from }, /^#\/(queue|logs)/.test(shared.from) ? "이전 목록으로" : "관제 현황으로")), h("h1", {}, `사건 #${i.id} ${server ? server.name : i.server}`),
       h("p", { cls: "soft" }, `${server ? `${server.role}. ` : "자산 목록에 없는 서버. "}${span(d.begin, d.end)} UTC, 경보 ${sum("alerts")}건, 사본 추정 ${sum("copies")}건`)),
     d.reasons && h("div", { cls: "why-first" }, reasonList(d.reasons)),
     h("div", { cls: "row" }, stateMark(i), h("a", { href: `/soc/incidents/${i.id}/report`, target: "_blank", rel: "noopener" }, done ? "인수인계 보고서" : "보고서 초안"),
@@ -124,9 +131,8 @@ function alertsTab(d, done) {
       h("pre", { tabindex: "0", "aria-label": "로그 원문" }, a.full_log || a.raw),
       !a.full_log && h("p", { cls: "small soft" }, "이 경보에는 로그 원문이 없어 경보 전체를 표시했습니다."),
       h("div", { cls: "row" },
-        !done && view.open && h("button", { id: "pin", cls: used ? "" : "act", disabled: used || !inIncident, onclick: () => { view.draft.alerts.push(a.id); draw(); announce("근거로 추가했습니다."); } }, used ? `${view.open} 근거에 있음` : `${view.open} 근거로 추가`),
+        !done && h("button", { id: "pin", cls: used ? "" : "act", disabled: used || !inIncident, onclick: () => { if (!view.draft) return hold({ alert: a.id, text: `경보 파일 ${a.line_no}행` }); view.draft.alerts.push(a.id); draw(); announce("근거로 추가했습니다."); } }, used ? `${view.open} 근거에 있음` : view.open ? `${view.open} 근거로 추가` : "근거로 추가"),
         a.source.line && h("button", { id: "to-raw", onclick: () => { view.tab = "raw"; draw(); view.logs.set({ server: a.server, log: a.source.line.log, begin: toInput(Math.floor(a.ts) - 300), end: toInput(Math.floor(a.ts) + 300), text: "" }, true); } }, "원본에서 앞뒤 5분 보기")),
-      !done && !view.open && h("p", { cls: "small soft" }, "오른쪽에서 질문의 답을 열면 이 경보를 근거로 추가할 수 있습니다."),
       a.copies.length > 0 && h("details", {}, h("summary", {}, `사본으로 추정한 경보 ${a.copies.length}건`), h("ul", { cls: "small" }, a.copies.map((c) => h("li", {}, `${c.line_no}행 ${c.location}, 규칙 ${c.rule_id} ${c.rule_text}, 등급 ${c.level}. ${c.copy_basis}`)))),
       a.full_log && h("details", {}, h("summary", {}, "경보 전체"), h("pre", { tabindex: "0" }, a.raw)))];
 }
@@ -230,17 +236,18 @@ function questions(d, done) {
   const open = Object.fromEntries(d.evaluation.open_items.map((i) => [i.question, i]));
   const L = shared.overview.labels;
   const missing = d.evaluation.blocked.benign;
-  return h("section", { cls: "pane glass held", "aria-labelledby": "t-questions" }, h("div", { cls: "scroll", tabindex: "0" }, h("h2", { id: "t-questions" }, "조사 질문"),
+  return h("section", { cls: "pane glass held", "aria-labelledby": "t-questions" }, h("div", { cls: "scroll", tabindex: "0" }, h("h2", { id: "t-questions" }, "조사 질문", h("span", { cls: "small soft" }, `${num(L.questions.filter((q) => d.answers[q.id]).length)} / ${L.questions.length} 답함`)),
+    view.held && !done && h("div", { cls: "held-note", id: "held", tabindex: "-1" }, h("p", {}, h("b", {}, view.held.text), "을 어느 질문의 근거로 붙입니까? 아래에서 질문의 단추를 누르십시오."), h("button", { type: "button", cls: "plain", onclick: () => { view.held = null; draw(); } }, "붙이지 않음")),
     L.questions.map((q) => {
       const a = d.answers[q.id];
-      return h("div", { cls: "question" },
+      return h("div", { cls: `question ${view.open === q.id ? "answering" : ""}` },
         h("h3", {}, h("span", {}, q.id), q.text, !q.required && h("span", {}, "(선택)")),
         a ? [h("p", { cls: `answer ${a.result}` }, `${L.results[a.result]}, ${L.observations[a.observation]}`), a.note && h("p", { cls: "small" }, a.note),
           h("p", { cls: "small soft" }, [a.alerts.length && `근거 경보 ${a.alerts.map((n) => `${n}행`).join(", ")}`, a.assets.length && `자산 ${a.assets.map((ip) => d.assets[ip]?.name || ip).join(", ")}`,
             a.raw_lines.length && `원본 ${a.raw_lines.map((x) => `${x.log} ${x.no}행`).join(", ")}`, a.source_ref && `원본 로그 ${a.source_ref}`].filter(Boolean).join(" / ")),
-          a.observation === "raw_checked" && h("p", { cls: `small ${a.lookups.length ? "verified" : "claimed"}` }, a.lookups.length ? `시스템 조회 기록 ${a.lookups.map((n) => `${n}번`).join(", ")}으로 확인됨` : "분석가의 기록. 시스템이 확인하지 않음")] : h("p", { cls: "soft small" }, "아직 답하지 않았습니다."),
+          a.observation === "raw_checked" && h("p", { cls: `small ${a.lookups.length ? "verified" : "claimed"}` }, a.lookups.length ? `시스템 조회 기록 ${a.lookups.map((n) => `${n}번`).join(", ")}으로 확인됨` : "분석가의 기록. 시스템이 확인하지 않음")] : h("p", { cls: "soft small" }, "답하지 않음"),
         a && open[q.id] && h("p", { cls: "why" }, open[q.id].why),
-        !done && (view.open === q.id ? reply(d, q) : h("button", { id: `edit-${q.id}`, onclick: () => startReply(q, a) }, a ? "답 바꾸기" : "답하기")));
+        !done && (view.open === q.id ? reply(d, q) : h("button", { id: `edit-${q.id}`, onclick: () => startReply(q, a) }, view.held ? "여기에 붙이기" : a ? "답 바꾸기" : "답하기")));
     }),
     h("div", { cls: "gate" }, missing.length ? [h("h3", {}, "정상 확인에 부족한 것"), h("ul", { cls: "small" }, missing.map((m) => h("li", {}, m)))]
       : h("p", {}, "정상 확인에 필요한 확인이 모두 있습니다. 정상이라는 증명은 아니므로 근거를 다시 보고 판단하십시오."))));
@@ -251,6 +258,8 @@ function startReply(q, a) {
   view.draft = { result: a?.result || "unchecked", observation: a?.observation || "unknown", note: a?.note || "", source_ref: a?.source_ref || "",
     from: toInput(a?.checked_from), to: toInput(a?.checked_to), alerts: [...(a?.alerts || [])], assets: [...(a?.assets || [])],
     raw_lines: [...(a?.raw_lines || [])], lookups: [...(a?.lookups || [])] };
+  const held = view.held; view.held = null;
+  if (held?.line) addLine(held.line); else if (held && !view.draft.alerts.includes(held.alert)) view.draft.alerts.push(held.alert);
   draw(); $(`result-${q.id}`).focus(); $(`result-${q.id}`).closest(".question").scrollIntoView({ block: "nearest" });
 }
 function reply(d, q) {
@@ -263,7 +272,7 @@ function reply(d, q) {
     h("label", { cls: "field" }, h("span", {}, "어떻게 확인했는가"), h("select", { id: `obs-${q.id}`, onchange: (e) => { v.observation = e.target.value; draw(); } }, options(L.observations, v.observation))),
     v.observation === "raw_checked" && rawProof(d, v),
     h("label", { cls: "field" }, h("span", {}, "이유와 메모"), h("textarea", { id: "note", maxlength: 2000, value: v.note, oninput: (e) => { v.note = e.target.value; } })),
-    h("div", {}, h("p", { cls: "small soft" }, v.alerts.length ? "근거 경보" : "근거 경보가 없습니다. 왼쪽 근거에서 경보를 골라 추가하십시오."),
+    h("div", {}, h("p", { cls: "small soft" }, v.alerts.length ? "근거 경보" : "근거 경보가 없습니다. 타임라인에서 경보를 골라 추가하십시오."),
       v.alerts.map((n) => h("div", { cls: "pin" }, h("button", { type: "button", cls: "plain", onclick: () => { view.tab = "alerts"; openAlert(n); } }, `경보 파일 ${n}행`), h("button", { type: "button", cls: "plain", "aria-label": `${n}행 빼기`, onclick: () => { v.alerts = v.alerts.filter((x) => x !== n); draw(); } }, "빼기")))),
     v.raw_lines.length > 0 && h("div", {}, h("p", { cls: "small soft" }, "근거 원본 행"), v.raw_lines.map((x) => h("div", { cls: "pin" }, h("span", {}, `${x.log || x.path} ${x.no}행`),
       h("button", { type: "button", cls: "plain", "aria-label": `${x.no}행 빼기`, onclick: () => { v.raw_lines = v.raw_lines.filter((y) => y !== x); draw(); } }, "빼기")))),
@@ -322,7 +331,7 @@ async function act(path, body, done, onSaved, onError) {
 // ---- 판단 ----
 function openDecision(preset) {
   const form = { kind: preset, reason: "", next: "" };
-  const L = shared.overview.labels.decisions;
+  const L_ALL = shared.overview.labels, L = L_ALL.decisions;
   const about = { benign: "필수 질문이 모두 확인되었고 정상 근거가 있음", false_positive: "정상 활동인데 규칙이 잘못 울림", handoff: "더 조사할 일을 다음 담당자에게 넘김",
     compromise_suspected: "의심 근거가 있어 대응 담당자에게 넘김", insufficient: "더 확인할 방법이 없어 종결. 정상이라는 뜻이 아님" };
   const dialog = h("dialog", { "aria-labelledby": "dialog-title" });
@@ -334,6 +343,9 @@ function openDecision(preset) {
         e.preventDefault();
         if (await act("decisions", { kind: form.kind, reason: form.reason, next_steps: handing ? form.next : "" }, `'${L[form.kind]}' 판단을 기록했습니다.`, () => { view.open = view.draft = null; }, render)) dialog.close();
       } },
+        // The answers stay in sight while deciding, instead of being remembered from behind the dialog.
+        !preset && h("dl", { cls: "fields recap", "aria-label": "지금까지의 답" }, L_ALL.questions.map((q) => { const a = view.detail.answers[q.id];
+          return [h("dt", {}, q.id), h("dd", { cls: a ? `answer ${a.result}` : "" }, h("span", {}, q.text), h("b", {}, a ? `${L_ALL.results[a.result]}, ${L_ALL.observations[a.observation]}` : "답하지 않음"))]; })),
         !preset && h("fieldset", {}, h("legend", {}, "판단"), Object.entries(about).map(([k, t]) => h("label", { cls: "choice" },
           h("input", { type: "radio", name: "kind", id: `kind-${k}`, value: k, checked: form.kind === k, onchange: () => { form.kind = k; render(); } }), h("span", {}, h("b", {}, L[k]), h("span", { cls: "soft small" }, ` ${t}`))))),
         blocked.length > 0 && h("div", { cls: "blocked", role: "status" }, h("b", {}, `지금은 '${L[form.kind]}' 판단을 내릴 수 없습니다.`), h("ul", { cls: "small" }, blocked.map((b) => h("li", {}, b)))),

@@ -47,12 +47,12 @@ try {
     assert.deepEqual(found.map((v) => [v.id, v.nodes[0].target, v.nodes[0].failureSummary]), [], name);
   };
 
-  const settled = async () => { await page.locator('.columns:not([aria-busy]) .analysis pre').waitFor(); await page.waitForTimeout(700); };
+  const settled = async () => { await page.locator('.columns:not([aria-busy]) .proof .fields').waitFor(); await page.waitForTimeout(700); };
   const get = async (path) => (await fetch(`${base}/api/soc/${path}`)).json();
 
   // Overview: every number on the screen equals the store, and the graph leads to evidence.
   await page.goto(`${base}/soc/`);
-  await page.locator('.thing').first().waitFor(); await page.locator('.first li').first().waitFor(); await page.locator('.analysis pre').waitFor();
+  await page.locator('.thing').first().waitFor(); await page.locator('.first li').first().waitFor(); await page.locator('.proof .fields').waitFor();
   await shot('0-overview'); await axe('overview');
   const all = await get('graph'), overview = await get('overview');
   assert.equal(all.alerts, overview.analyzed);
@@ -60,45 +60,59 @@ try {
   const {series} = await get('situation');
   assert.equal([...series.low, ...series.high].reduce((a, b) => a + b), overview.analyzed);
   assert.equal(await page.locator('.states b').first().textContent(), String(overview.states.new));
-  assert.deepEqual(await page.locator('.strip dd').allTextContents(), [overview.states.new, overview.raw, overview.copies].map((n) => n.toLocaleString('ko-KR')));
+  assert.deepEqual(await page.locator('.scope .big, .made span').allTextContents(), [overview.analyzed, overview.raw, overview.copies].map((n) => n.toLocaleString('ko-KR')));
   ok(`현황의 경보 합계 ${overview.analyzed}건이 서버별 합계, 시간대별 합계와 같다`);
   await page.locator('.thing[data-id="ip:192.168.230.122"]').click();
   await page.locator('.analysis', {hasText: '자산 목록에 없는 내부 대역'}).waitFor(); await settled(); await shot('0-node');
   await page.locator('.relations button', {hasText: 'webserver'}).first().click();
   await page.locator('.analysis', {hasText: '24건에서 192.168.230.122'}).waitFor(); await shot('0-edge');
+  await page.locator('.actions button', {hasText: '돌아가기'}).click(); await page.locator('.analysis h2', {hasText: '사건 #265'}).waitFor(); await settled();
+  // Only relations recorded in the chosen incident are lit, not every line of its server.
+  const own = (await get('graph?incident=265')).edges.map((e) => `${e.kind}|${e.a}|${e.b}`), lit = await page.locator('.edge.near').evaluateAll((all) => all.filter((e) => e.closest('svg') && !e.querySelector('.tag')).map((e) => e.dataset.key));
+  assert(lit.length > 0 && lit.every((key) => own.includes(key)), lit.join());
+  ok('사건을 고르면 그 사건에 기록된 관계만 강조하고, 자산을 닫으면 보던 사건으로 돌아온다');
   ok('자산을 누르면 관련 탐지와 관계가, 관계를 누르면 근거가 나온다');
   // An incident, its recorded alert and the raw line change together.
   await page.locator('.first button', {hasText: '#269'}).click();
   await page.locator('.analysis h2', {hasText: '사건 #269 webserver'}).waitFor();
-  const pick = page.locator('.picks button').nth(1); await pick.click(); assert.equal(await pick.getAttribute('aria-pressed'), 'true');
-  const line = await page.locator('.analysis pre').textContent(); assert(line.length > 20);
-  await page.locator('.assets button', {hasText: 'webserver'}).click(); await page.locator('.analysis h2', {hasText: /^webserver$/}).waitFor();
+  const pick = page.locator('.picks button[aria-pressed]').nth(1); await pick.click(); assert.equal(await pick.getAttribute('aria-pressed'), 'true');
+  await page.locator('.raw summary').click(); await page.locator('.analysis pre').waitFor(); const line = await page.locator('.analysis pre').textContent(); assert(line.length > 20);
+  await page.locator('.first button', {hasText: '#269'}).press('ArrowDown'); await page.locator('.analysis h2', {hasText: '사건 #271'}).waitFor();
+  await page.keyboard.press('Enter'); await page.locator('h1', {hasText: '사건 #271'}).waitFor(); await page.getByRole('link', {name: '관제 현황으로'}).click(); await page.locator('.analysis h2', {hasText: '사건 #271'}).waitFor();
+  // A slow answer must not leave the old evidence beside the new choice.
+  await page.route('**/api/soc/incidents/269', async (r) => { await new Promise((go) => setTimeout(go, 900)); await r.continue(); });
+  await settled(); await page.locator('.first button', {hasText: '#269'}).click(); await page.waitForTimeout(150);
+  assert.equal(await page.locator('.analysis h2').textContent(), '사건 #269'); assert.equal(await page.locator('.analysis .fields, .analysis .reasons, .analysis pre').count(), 0);
+  await page.locator('.analysis h2', {hasText: '사건 #269 webserver'}).waitFor(); await page.unroute('**/api/soc/incidents/269');
+  ok('키보드로 사건을 넘기고 열 수 있으며, 응답이 늦어도 이전 사건의 근거가 남지 않는다');
+  await page.locator('#sheet').click(); await page.locator('dialog .matrix').waitFor(); await page.waitForTimeout(300); await shot('0-sheet'); await axe('sheet');
+  await page.locator('.counts button', {hasText: 'webserver'}).click(); await page.locator('.analysis h2', {hasText: /^webserver$/}).waitFor();
   assert.match(page.url(), /pick=node/); await page.reload(); await page.locator('.analysis h2', {hasText: /^webserver$/}).waitFor();
   ok('사건, 자산, 탐지를 고르면 상세 분석과 원문이 함께 바뀌고 새로 고쳐도 남는다');
   // The common filter: totals, graph, list and queue link all follow it.
   await page.locator('#common-server').selectOption('10.143.2.4');
   const one = await get('situation?server=10.143.2.4'), same = await get('incidents?server=10.143.2.4');
   assert.equal(one.incidents, same.total); assert.equal((await get('graph?server=10.143.2.4')).alerts, one.alerts.analyzed);
-  await page.locator('.strip dd', {hasText: new RegExp(`^${one.incidents}$`)}).first().waitFor();
+  await page.locator('.made span', {hasText: one.alerts.raw.toLocaleString('ko-KR')}).waitFor();
   await page.locator('.foot-row a', {hasText: `${one.incidents}개`}).waitFor(); await settled(); await shot('0-server');
-  await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.strip dd', {hasText: /^332$/}).waitFor();
+  await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.states b', {hasText: /^332$/}).waitFor();
   ok(`서버를 고르면 사건 ${one.incidents}개로 수치, 그래프, 목록이 같이 바뀌고 초기화된다`);
   // Enlarge, then change the share between graph and details.
   await page.getByRole('button', {name: '크게 보기'}).click(); await page.waitForTimeout(300); await shot('0-large'); await page.keyboard.press('Escape');
-  const tall = async () => (await page.locator('.stage').boundingBox()).height, height = await tall();
-  await page.locator('.splitter').press('ArrowUp'); await page.locator('.splitter').press('ArrowUp'); assert(await tall() < height);
-  await page.locator('.splitter').dblclick(); await page.waitForTimeout(300); assert.equal(await tall(), height);
-  ok('그래프를 크게 보고 되돌리며, 그래프와 상세 분석의 높이를 바꿀 수 있다');
+  const wide = async () => (await page.locator('.stage').boundingBox()).width, width = await wide();
+  await page.locator('.splitter').press('ArrowLeft'); await page.locator('.splitter').press('ArrowLeft'); assert(await wide() < width);
+  await page.locator('.splitter').dblclick(); await page.waitForTimeout(300); assert.equal(await wide(), width);
+  ok('그래프를 크게 보고 되돌리며, 그래프와 상세의 너비를 바꿀 수 있다');
   if (await page.locator('.thing.chosen').count()) await page.keyboard.press('Escape');
   await page.getByRole('button', {name: '01-22', exact: true}).click();
   const second = await get(`graph?begin=${Date.UTC(2022, 0, 22) / 1000}&end=${Date.UTC(2022, 0, 23) / 1000 - 0.001}`);
-  await page.locator('.left .big', {hasText: second.alerts.toLocaleString('ko-KR')}).waitFor();
+  await page.locator('.scope .big', {hasText: second.alerts.toLocaleString('ko-KR')}).waitFor();
   const box = await page.locator('.timeline svg').boundingBox();
   await page.mouse.move(box.x + box.width * .76, box.y + 30); await page.mouse.down();
   await page.mouse.move(box.x + box.width * .80, box.y + 30, {steps: 6}); await page.mouse.up();
   await page.locator('.custom', {hasText: '01-24'}).waitFor(); await settled(); await shot('0-range');
   ok('기간을 단추와 끌기로 바꾸면 그래프와 사건 목록이 함께 바뀐다');
-  await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.strip dd', {hasText: /^332$/}).waitFor(); await page.waitForTimeout(500);
+  await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.states b', {hasText: /^332$/}).waitFor(); await page.waitForTimeout(500);
   const thing = page.locator('.thing[data-id="asset:vpn"]'), place = () => thing.getAttribute('transform'), was = await place();
   const spot = await thing.locator('.ring.outer').boundingBox();
   await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2); await page.mouse.down(); await page.mouse.move(spot.x + 90, spot.y + 50, {steps: 5}); await page.mouse.up();
@@ -108,12 +122,12 @@ try {
   await page.mouse.move(700, 450); await page.mouse.wheel(0, -300); await page.waitForTimeout(300); assert.notEqual(await view(), zoom);
   ok('자산 끌기, 확대, 화면 맞춤이 동작한다');
 
-  // The title bar moves between screens for real, and the filters belong to the overview only.
-  await page.goto('about:blank'); await page.goto(`${base}/soc/#/`); await page.locator('.analysis pre').waitFor();
-  await page.locator('#menu').getByText('원본 로그').click(); await page.locator('#log-run').waitFor(); assert.equal(await page.locator('#tools > *').count(), 0);
-  await page.locator('#back').click(); await page.locator('#common-server').waitFor(); await page.locator('.analysis pre').waitFor();
-  await page.locator('#forward').click(); await page.locator('#log-run').waitFor();
-  ok('상단바의 이전, 다음 단추와 메뉴가 실제 화면 이동으로 동작한다');
+  // An incident leads back to the list it was opened from, with its filter and selection.
+  await page.goto('about:blank'); await page.goto(`${base}/soc/#/?server=10.143.2.4`); await settled(); await page.locator('.first button').nth(1).click(); await settled();
+  const name = await page.locator('.analysis h2').textContent(); await page.locator('.next .act').click(); await page.locator('.question').first().waitFor();
+  await page.getByRole('link', {name: '관제 현황으로'}).click(); await settled();
+  assert.equal(await page.locator('.analysis h2').textContent(), name); assert.equal(await page.locator('#common-server').inputValue(), '10.143.2.4');
+  ok('사건에서 돌아오면 필터와 고른 사건이 그대로다');
 
   // 1. One incident holds thousands of alerts.
   await page.goto(`${base}/soc/#/queue`);
@@ -129,7 +143,18 @@ try {
   await page.locator('.incident').first().getByText('7,637').waitFor();
   const lead = (await page.locator('.incident .number').first().textContent()).slice(1);
   ok(`대기열에서 경보 7,637건을 사건 #${lead} 하나로 열었다`);
-  await page.locator('.incident .open').first().click();
+  // Choosing a row and moving the pointer across other rows to the button must open the chosen incident.
+  await page.goto(`${base}/soc/#/queue`); await page.getByText('332개 중').waitFor();
+  const row = await page.locator('.incident').first().boundingBox(); await page.mouse.click(row.x + 400, row.y + 30);
+  const last = await page.locator('.incident').nth(7).boundingBox(); await page.mouse.move(last.x + 500, last.y + 10, {steps: 12});
+  assert.equal(await page.locator('.preview .act').getAttribute('href'), `#/incident/${lead}`);
+  await page.locator('.preview .act').click(); await page.locator('.question').first().waitFor();
+  ok('전체 사건에서 고른 사건이 마우스가 지나간 다른 행으로 바뀌지 않는다');
+  // Evidence first, question second.
+  await page.locator('.activity').first().click(); await page.locator('#pin').click(); await page.locator('#held').waitFor(); await shot('2-held'); await axe('held evidence');
+  await page.locator('#edit-Q1').click(); await page.locator('.reply .pin').waitFor(); assert.equal(await page.locator('.reply .pin').count(), 1);
+  await page.getByRole('button', {name: '취소'}).click(); assert.equal((await get(`incidents/${lead}`)).answers.Q1, undefined); await page.locator('#tab-graph').click();
+  ok('질문을 열기 전에 찾은 근거를 나중에 고른 질문에 붙일 수 있고, 취소하면 저장되지 않는다');
 
   // 2. The source is a shared VPN address.
   await page.locator('.centre .thing[data-id="asset:vpn"]').click();
@@ -160,6 +185,7 @@ try {
       await page.locator('.centre h3', {hasText: pin}).waitFor();
       await page.locator('#pin').click();
     }
+    const form = await page.locator('.reply').boundingBox(), sheet = await page.locator('.question.answering').boundingBox(); assert(form.width > sheet.width * .85, `form ${form.width} of ${sheet.width}`);
     if (id === 'Q3') await shot('3-answer');
     await page.locator('#save').click();
     await page.locator(`#edit-${id}`, {hasText: '답 바꾸기'}).waitFor();
@@ -195,6 +221,7 @@ try {
   await page.locator('#decide').click();
   await page.locator('#kind-benign').check();
   const blocked = await page.locator('.blocked').textContent();
+  assert.equal(await page.locator('.recap dt').count(), 6); assert.match(await page.locator('.recap').textContent(), /의심 근거 있음/);
   assert.match(blocked, /Q2: 찾지 못함 \(경보만 확인\)/); assert.match(blocked, /Q4: 확인하지 않음/); assert.match(blocked, /연결 후보를 검토하지 않음|Q6: /);
   assert(await page.locator('#confirm').isDisabled());
   await shot('4-blocked'); await axe('decision');
@@ -242,7 +269,7 @@ try {
   // The overview fits the window on desktop: no page scroll, nothing outside its panel.
   for (const [width, height] of [[1440, 900], [1536, 864], [1280, 720], [1280, 660], [1920, 1080], [1180, 760]]) {
     await page.setViewportSize({width, height}); await page.goto('about:blank'); await page.goto(`${base}/soc/#/`);
-    await page.locator('.analysis pre').waitFor(); await page.waitForTimeout(500);
+    await page.locator('.proof .fields').waitFor(); await page.waitForTimeout(500);
     const out = await page.evaluate(() => [...document.querySelectorAll('.bar *, .dash *')].filter((e) => {
       if (e.closest('svg, .sr, .sheet, .scroll *') || !e.getClientRects().length || !e.closest('.glass')) return false;
       const r = e.getBoundingClientRect(), g = e.closest('.glass').getBoundingClientRect();

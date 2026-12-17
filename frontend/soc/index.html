@@ -11,26 +11,14 @@
 </head>
 <body>
 <a class="skip" href="#main">본문으로 이동</a>
-<header class="top">
-  <div class="bar glass">
-    <div class="window">
-      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
-      <span class="steps" role="group" aria-label="화면 이동">
-        <button type="button" id="back" aria-label="이전 화면"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12 4 6 10l6 6"/></svg></button>
-        <button type="button" id="forward" aria-label="다음 화면"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="m8 4 6 6-6 6"/></svg></button>
-      </span>
-    </div>
-    <p class="brand" lang="en">Security Log Workbench</p>
-    <p class="replay" id="source"><b>기록 재생</b></p>
-  </div>
-  <div class="tool-row">
-    <nav class="glass capsule" id="menu" aria-label="주 메뉴">
-      <a href="#/" data-page="overview">관제 현황</a>
-      <a href="#/queue" data-page="queue">사건 대기열</a>
-      <a href="#/logs" data-page="logs">원본 로그</a>
-    </nav>
-    <div id="tools"></div>
-  </div>
+<header class="bar glass">
+  <a class="brand" lang="en" href="#/">Security Log Workbench</a>
+  <nav id="menu" aria-label="주 메뉴">
+    <a href="#/" data-page="overview">관제 현황</a>
+    <a href="#/queue" data-page="queue">전체 사건</a>
+    <a href="#/logs" data-page="logs">원본 로그</a>
+  </nav>
+  <p class="replay" id="source"><b>기록 재생</b></p>
 </header>
 <div class="page">
   <p id="notice" class="glass" role="alert" hidden></p>

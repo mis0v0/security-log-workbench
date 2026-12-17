@@ -4,7 +4,7 @@
 
 [아키텍처](architecture.md) · [연구 인덱스](research_index.md) · [지원·보안 계약](../SUPPORT.md)
 
-- **현재 개발 방향:** [SOC 워크벤치 제품 정의와 결정](soc/README.md) · [설계](soc/design.md) · [SOC-1](soc/soc-1.md) · [SOC-2](soc/soc-2.md) — 공개 경보를 관계 그래프와 원본 로그로 조사하고 인수인계까지 처리한다.
+- **현재 개발 방향:** [SOC 워크벤치 제품 정의와 결정](soc/README.md) · [설계](soc/design.md) · [SOC-1](soc/soc-1.md) · [SOC-2](soc/soc-2.md) · [인간공학 개선](soc/human-factors.md) — 공개 경보를 관계 그래프와 원본 로그로 조사하고 인수인계까지 처리한다.
 
 ## 처음 읽는 길
 

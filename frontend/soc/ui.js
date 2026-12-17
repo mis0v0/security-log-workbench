@@ -57,7 +57,8 @@ export function notice(text) { $("notice").textContent = text || ""; $("notice")
 export const announce = (text) => { $("live").textContent = text; };
 export const show = (...nodes) => $("main").replaceChildren(...nodes.flat().filter(Boolean));
 
-export const shared = { overview: null };
+// "from" is the list the analyst came from, with its filters and selection, so an incident can lead back to it.
+export const shared = { overview: null, from: "#/" };
 export const label = (group, key) => shared.overview.labels[group][key];
 export const serverName = (ip) => shared.overview.servers.find((s) => s.ip === ip)?.name || ip;
 
@@ -65,7 +66,7 @@ export function levelMark(level, copyLevel) {
   const kind = level >= 10 ? "top-level" : level >= 7 ? "mid" : "";
   const shape = level >= 10 ? "M6.5 1 12 6.5 6.5 12 1 6.5Z" : level >= 7 ? "M6.5 1.5 12 11.5H1Z" : "M2 6.5H11";
   return h("span", { cls: `level ${kind}` }, h("svg", { viewBox: "0 0 13 13", "aria-hidden": "true" }, h("path", { d: shape })),
-    h("span", {}, h("span", { cls: "sr" }, "등급 "), String(level)),
+    h("span", {}, h("span", { cls: "unit" }, "등급 "), String(level)),
     copyLevel > level && h("span", { cls: "small soft", title: "사본으로 추정한 경보에 붙은 등급이 더 높습니다" }, `사본 ${copyLevel}`));
 }
 export const stateMark = (item) => h("span", { cls: `state ${item.state}` }, STATES[item.state]);

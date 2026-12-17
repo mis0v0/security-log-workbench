@@ -128,15 +128,16 @@ export class Hologram {
   }
   find(s) { return s.type === "node" ? this.nodes.find((n) => n.id === s.key) : this.edges.find((e) => e.key === s.key); }
 
-  // An asset that is only marked because its incident is open does not fade the others.
-  select(target, tell = true) {
-    this.selected = target; this.svg.classList.toggle("marked", !tell && target?.type === "node"); this.emphasise();
+  // An asset that is only marked because its incident is open keeps every name readable.
+  // "own" then holds the relations recorded in that incident; other lines of the asset stay dim.
+  select(target, tell = true, own = null) {
+    this.selected = target; this.own = tell ? null : own; this.svg.classList.toggle("marked", !tell && target?.type === "node"); this.emphasise();
     if (tell) this.onSelect(target && { type: target.type, item: this.find(target) });
   }
   // Keep what matters bright: the selection and its neighbours, or search hits.
   emphasise(hint = null) {
     const s = hint || this.selected, near = new Set(), lit = new Set();
-    if (s?.type === "node") { near.add(s.key); for (const e of this.edges) if (e.a === s.key || e.b === s.key) { near.add(e.a); near.add(e.b); lit.add(e.key); } }
+    if (s?.type === "node") { near.add(s.key); for (const e of this.edges) if (this.own ? this.own.has(e.key) : e.a === s.key || e.b === s.key) { near.add(e.a); near.add(e.b); lit.add(e.key); } }
     if (s?.type === "edge") { const e = this.find(s); if (e) { near.add(e.a); near.add(e.b); lit.add(e.key); } }
     const hits = this.search.trim() && new Set(this.matches());
     for (const g of this.things.children) {
