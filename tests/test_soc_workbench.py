@@ -1,6 +1,7 @@
-"""SOC-1 controlled cases: copies, grouping, links, closure rules, storage, web boundary."""
+"""Controlled cases: copies, grouping, links, closure rules, raw lookups, relations, storage, web boundary."""
 
 import ast
+import hashlib
 import json
 from pathlib import Path
 import sqlite3
@@ -8,7 +9,7 @@ import sqlite3
 from fastapi.testclient import TestClient
 import pytest
 
-from app.soc import load, rules, store
+from app.soc import insight, load, rawlog, rules, store
 from app.soc.web import create_app
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -50,7 +51,8 @@ RAW = {"observation": "raw_checked", "source_ref": "web:/var/log/auth.log 전체
 def answer(client, number, question, result, observation="alerts_only", **body):
     if observation == "raw_checked":
         detail = client.get(f"/api/soc/incidents/{number}").json()
-        body = {**RAW, "checked_from": detail["begin"], "checked_to": detail["end"], **body}
+        body = {**RAW, "checked_from": detail["begin"] - rules.MARGIN,
+                "checked_to": detail["end"] + rules.MARGIN, **body}
     return send(client, number, "answers", question=question, result=result,
                 **{"observation": observation, "note": "확인함", **body})
 
@@ -225,6 +227,203 @@ def test_stale_edit_is_refused(workbench):
     assert stale.status_code == 409 and client.get("/api/soc/incidents/1").json()["decisions"] == []
 
 
+def test_benign_closure_waits_for_nearby_candidates_and_the_time_around_the_incident(workbench):
+    _, _, client = workbench(alert(0, srcip=WEB), alert(3000), alert(3001))
+    fill_benign(client, 1, 1)
+    detail = client.get("/api/soc/incidents/1").json()
+    assert answer(client, 1, "Q6", "not_found", "raw_checked", checked_to=detail["end"]).status_code == 200
+    reasons = send(client, 1, "decisions", kind="benign", reason="r").json()["reasons"]
+    assert reasons[0].startswith("Q6") and "앞뒤 60분" in reasons[0] and "#2" in reasons[1]
+    fill_benign(client, 1, 1)
+    assert send(client, 1, "links", other=2, verdict="unrelated", note="정기 작업").status_code == 200
+    assert send(client, 1, "decisions", kind="benign", reason="r").status_code == 200
+
+
+# --- raw logs ---------------------------------------------------------------
+
+DAY = 1893456000  # 2030-01-01 00:00 UTC
+QUIET, NOISY = "Jan  1 00:30:00 web cron[1]: quiet <img src=x>", "Jan  1 01:00:00 web su[2]: noisy"
+LOG = "\n".join(["Jan  1 00:00:00 web boot", QUIET, NOISY, "Jan  1 03:00:00 web end"]) + "\n"
+
+
+@pytest.fixture
+def raw(tmp_path):
+    folder = tmp_path / "raw" / "gather" / "web" / "logs"
+    folder.mkdir(parents=True)
+    (folder / "auth.log").write_text(LOG, "utf-8")
+    approved = {"dataset": "synthetic", "license": "none", "origin": "test", "year": 2030,
+                "hosts": {"web": {"ip": WEB, "logs": ["auth.log", "mail.log"]}},
+                "files": {"gather/web/logs/auth.log": hashlib.sha256(LOG.encode()).hexdigest()}}
+
+    def build(db):
+        rawlog.build(tmp_path / "raw", db.with_name("raw.db"), approved)
+        return approved
+    return build
+
+
+def lookup(client, begin=DAY, end=DAY + 3 * 3600, server=WEB, log="auth.log", incident=1, **more):
+    return client.post("/api/soc/raw/lookup", json={"incident": incident, "server": server, "log": log,
+                                                    "begin": begin, "end": end, **more}).json()
+
+
+def test_every_lookup_outcome_is_distinct_and_recorded(workbench, raw):
+    _, db, client = workbench(alert(3600, log=NOISY))
+    assert lookup(client)["status"] == "unknown"  # no raw index at all
+    raw(db)
+    found = lookup(client)
+    assert (found["status"], found["total"], found["alerted"]) == ("found", 4, 1)
+    assert [bool(r["alerts"]) for r in found["rows"]] == [False, False, True, False]
+    assert lookup(client, text="absent")["status"] == "none"
+    assert lookup(client, end=DAY + 9 * 3600)["status"] == "partial"
+    assert lookup(client, log="mail.log")["status"] == "not_held"
+    assert lookup(client, log="dns.log")["status"] == "not_collected"
+    assert lookup(client, server=MAIL)["status"] == "unknown"
+    db.with_name("raw.db").write_bytes(b"not a database" * 500)
+    assert lookup(client)["status"] == "failed"
+    kept = [r["status"] for r in client.get("/api/soc/incidents/1").json()["lookups"]]
+    assert kept == ["unknown", "found", "none", "partial", "not_held", "not_collected", "unknown", "failed"]
+    with pytest.raises(sqlite3.IntegrityError, match="append-only"):
+        sqlite3.connect(db).execute("DELETE FROM lookup")
+
+
+def test_only_real_lookups_count_as_verified(workbench, raw):
+    _, db, client = workbench(alert(3600, srcip=WEB, log=NOISY), alert(5, server=MAIL))
+    raw(db)
+    number = next(i["id"] for i in client.get("/api/soc/incidents").json()["items"] if i["server"] == WEB)
+    good = lookup(client, incident=number)
+    partial, filtered = lookup(client, end=DAY + 9 * 3600, incident=number), lookup(client, text="quiet", incident=number)
+    other = lookup(client, incident=3 - number)
+
+    def save(question, *lookups, **more):
+        return send(client, number, "answers", question=question, result="not_found", observation="raw_checked",
+                    note="n", lookups=[x["id"] for x in lookups], **more)
+    assert save("Q3", partial).status_code == 422 and save("Q3", other).status_code == 422
+    assert "글자로 거른" in save("Q3", filtered).json()["message"]
+    # What the caller claims about the span is replaced by what was looked up.
+    answers = save("Q3", good, source_ref="거짓", checked_from=0, checked_to=9e10).json()["answers"]
+    assert answers["Q3"]["source_ref"] == f"{WEB} auth.log"
+    assert [answers["Q3"]["checked_from"], answers["Q3"]["checked_to"]] == [DAY, DAY + 3 * 3600]
+    assert answer(client, number, "Q2", "not_found", "raw_checked").status_code == 200
+    page = client.get(f"/soc/incidents/{number}/report").text
+    assert "시스템 조회 기록 1번" in page and "시스템이 확인하지 않음" in page
+
+
+def test_raw_lines_are_stored_from_the_index_and_escaped(workbench, raw):
+    _, db, client = workbench(alert(3600, log=NOISY))
+    sha = raw(db)["files"]["gather/web/logs/auth.log"]
+    body = {"question": "Q3", "result": "suspicious", "observation": "alerts_only", "note": "n"}
+    assert send(client, 1, "answers", **body, raw_lines=[{"sha256": sha, "no": 99}]).status_code == 422
+    saved = send(client, 1, "answers", **body, raw_lines=[{"sha256": sha, "no": 2}]).json()
+    assert saved["answers"]["Q3"]["raw_lines"][0]["text"] == QUIET
+    page = client.get("/soc/incidents/1/report").text
+    assert "<img" not in page and "&lt;img src=x&gt;" in page
+    source = client.get("/api/soc/alerts/1").json()["source"]
+    assert source["state"] == "held" and source["line"]["no"] == 3
+
+
+def test_changed_or_unapproved_raw_files_are_refused(tmp_path, raw):
+    folder = tmp_path / "raw" / "gather" / "web" / "logs"
+    (folder / "auth.log").write_text(LOG + "x", "utf-8")
+    with pytest.raises(store.StoreError, match="내용이 다릅니다"):
+        raw(tmp_path / "soc.db")
+    assert not (tmp_path / "raw.db").exists()
+
+
+@pytest.mark.parametrize(("line", "second"), [
+    ("Jan  1 00:00:07 web x", 7), ('1.2.3.4 - - [01/Jan/2030:01:00:07 +0100] "GET /"', 7),
+    ("[Tue Jan 01 00:00:07.500000 2030] [x]", 7.5), ("type=USER msg=audit(1893456007.250:1): x", 7.25),
+    ("2030-01-01 00:00:07 user/192.0.2.1 x", 7)])
+def test_raw_log_times_are_utc(line, second):
+    assert rawlog.line_time(line, 2030) == DAY + second
+
+
+# --- relations, reasons and coverage ------------------------------------------
+
+def with_groups(item, *groups):
+    item["rule"]["groups"] = list(groups)
+    return item
+
+
+def test_relations_come_only_from_recorded_fields(workbench):
+    eve = {"src_ip": "10.0.0.50", "dest_ip": "8.8.8.8"}
+    _, _, client = workbench(
+        alert(0, srcip=VPN), alert(1, location="/var/log/suricata/eve.json", **eve), alert(2),
+        with_groups(alert(3, log="Jan  1 00:00:03 web su[1]: + /dev/pts/1 www-data:kim", srcuser="www", dstuser="data:kim"), "su"))
+    graph = client.get("/api/soc/graph").json()
+    assert {(e["kind"], e["a"], e["b"], e["n"], e["forward"]) for e in graph["edges"]} == {
+        ("record", "asset:vpn", "asset:web", 1, 1), ("packet", "ip:10.0.0.50", "public", 1, 1),
+        ("switch", "account:kim", "account:www-data", 1, 0),
+        ("account", "account:kim", "asset:web", 1, 1), ("account", "account:www-data", "asset:web", 1, 1)}
+    node = {n["id"]: n for n in graph["nodes"]}
+    assert node["asset:web"]["alerts"] == graph["alerts"] == 4 and not node["ip:10.0.0.50"]["listed"]
+    found = client.get("/api/soc/graph/edge", params={"kind": "packet", "a": "public", "b": "ip:10.0.0.50"}).json()
+    assert (found["total"], found["a_to_b"], found["b_to_a"]) == (1, 0, 1)
+    assert client.get("/api/soc/graph", params={"begin": DAY + 1, "end": DAY + 2}).json()["alerts"] == 2
+
+
+def test_reasons_are_observable_and_order_the_queue(workbench):
+    late = insight.LEARNING
+    _, _, client = workbench(
+        alert(0), alert(0, server=MAIL), alert(0, server=VPN), alert(20_000, level=7),
+        with_groups(alert(late - 100, server=MAIL, srcuser="a", dstuser="root"), "sudo"),
+        *[alert(40_000 + i, server=s, srcip="10.0.0.50") for i, s in enumerate((WEB, MAIL, VPN))])
+    queue = client.get("/api/soc/incidents").json()["items"]
+    keys = {i["id"]: [r["key"] for r in i["reasons"]] for i in queue}
+    assert sorted(map(tuple, keys.values())) == [(), (), (), ("high",), ("privilege",), ("spread",), ("spread",), ("spread",)]
+    assert [len(i["reasons"]) for i in queue] == [1] * 5 + [0] * 3
+    only = client.get("/api/soc/incidents", params={"reason": "privilege"}).json()
+    assert only["total"] == 1 and only["items"][0]["reasons"][0]["detail"] == "a → root"
+
+
+def test_a_detection_is_new_only_after_the_learning_period(workbench):
+    _, _, client = workbench(alert(0), *[
+        {**alert(0, rule=r, text=r), "@timestamp": f"2030-01-0{d}T10:00:00.000000Z"} for d, r in ((1, "100"), (1, "early"), (3, "late"), (3, "early"))])
+    new = [r["detail"] for i in client.get("/api/soc/incidents").json()["items"] for r in i["reasons"] if r["key"] == "new_rule"]
+    assert new == ["late"]
+
+
+def test_coverage_separates_no_alerts_from_no_logs(workbench, raw):
+    _, db, client = workbench(alert(0), alert(0, server=MAIL))
+    def cells(name):
+        rows = client.get("/api/soc/situation").json()["coverage"]["rows"]
+        return {k: (c["alerts"], c["state"]) for k, c in next(r for r in rows if r["name"] == name)["cells"].items()}
+    assert cells("web")["auth"] == (1, "unknown")
+    raw(db)
+    assert cells("web")["auth"] == (1, "held") and cells("web")["mail"] == (0, "not_held")
+    assert cells("web")["dns"] == (0, "not_collected") and cells(MAIL)["auth"] == (1, "unknown")
+
+
+@pytest.mark.parametrize(("params", "total"), [
+    ({"q": "%"}, 0), ({"q": "VPN"}, 1), ({"q": "#2"}, 1), ({"q": "Synth"}, 2), ({"level": 7}, 1),
+    ({"server": MAIL}, 1), ({"begin": DAY + 100}, 1), ({"end": DAY + 50}, 1), ({"state": "closed"}, 0)])
+def test_queue_filters(workbench, params, total):
+    _, _, client = workbench(alert(0, srcip=VPN), alert(200, server=MAIL, level=8))
+    found = client.get("/api/soc/incidents", params=params).json()
+    assert found["total"] == len(found["items"]) == total
+
+
+# --- storage upgrade ----------------------------------------------------------
+
+def test_version_1_store_is_upgraded_with_its_records_and_a_backup(workbench):
+    _, db, client = workbench(alert(0, srcip=VPN))
+    answer(client, 1, "Q1", "suspicious", alerts=[1])
+    old = sqlite3.connect(db)
+    old.executescript("""DROP TRIGGER answer_update; DROP TRIGGER answer_delete; DROP TABLE lookup; DROP INDEX alert_text;
+        ALTER TABLE asset DROP COLUMN zone; ALTER TABLE asset DROP COLUMN kind;
+        ALTER TABLE answer DROP COLUMN raw_lines; ALTER TABLE answer DROP COLUMN lookups; PRAGMA user_version = 1;""")
+    old.close()
+    before = db.read_bytes()
+    assert client.get("/api/soc/overview").status_code == 503
+    backup = store.upgrade(db, lambda sha: {"basis": "b", "assets": [
+        {"ip": VPN, "name": "vpn", "role": "r", "shared": True, "zone": "dmz", "kind": "vpn"}]})
+    assert sqlite3.connect(backup).execute("PRAGMA user_version").fetchone()[0] == 1 and len(backup.read_bytes()) == len(before)
+    detail = client.get("/api/soc/incidents/1").json()
+    assert detail["answers"]["Q1"]["alerts"] == [1] and detail["answers"]["Q1"]["lookups"] == []
+    assert detail["assets"][VPN]["zone"] == "dmz"
+    assert store.upgrade(db, lambda sha: None) is None
+    assert lookup(client)["status"] == "unknown"
+
+
 # --- web boundary -----------------------------------------------------------
 
 def test_report_escapes_every_untrusted_value(workbench):
@@ -235,8 +434,8 @@ def test_report_escapes_every_untrusted_value(workbench):
     page = client.get("/soc/incidents/1/report")
     assert "<script" not in page.text and "<img" not in page.text and "&lt;script&gt;" in page.text
     assert "default-src 'none'" in page.headers["content-security-policy"]
-    source = (ROOT / "frontend/soc/app.js").read_text("utf-8")
-    assert not any(sink in source for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("))
+    source = "".join(p.read_text("utf-8") for p in (ROOT / "frontend/soc").glob("*.js"))
+    assert len(source) > 50_000 and not any(sink in source for sink in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval("))
 
 
 def test_only_local_same_origin_json_requests_can_write(workbench):
@@ -251,6 +450,19 @@ def test_only_local_same_origin_json_requests_can_write(workbench):
     assert client.post(url, json={**body, "reason": "r" * 70_000}).status_code == 413
     assert client.get("/api/soc/incidents/1").json()["incident"]["revision"] == 0
     assert client.post(url, json=body, headers={"origin": LOCAL["base_url"]}).status_code == 200
+
+
+def test_only_listed_files_are_served(workbench):
+    _, _, client = workbench(alert(0))
+    page = client.get("/soc/")
+    assert "unsafe" not in page.headers["content-security-policy"]
+    for name in ("app.js", "style.css", "vendor/d3.min.js"):
+        assert client.get(f"/soc/static/{name}").status_code == 200
+    for name in ("index.html", "../../app/soc/web.py", "%2e%2e/index.html", "vendor/d3.LICENSE", "/etc/hosts"):
+        assert client.get(f"/soc/static/{name}").status_code == 404
+    assert hashlib.sha256((ROOT / "frontend/soc/vendor/d3.min.js").read_bytes()).hexdigest() == (
+        "f2094bbf6141b359722c4fe454eb6c4b0f0e42cc10cc7af921fc158fceb86539")
+    assert "Mike Bostock" in (ROOT / "frontend/soc/vendor/d3.LICENSE").read_text("utf-8")
 
 
 def test_new_module_reuses_only_the_approved_existing_code():

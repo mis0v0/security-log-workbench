@@ -6,6 +6,9 @@ import hashlib
 from html import escape
 
 from app.soc import rules
+from app.soc.rawlog import STATUSES
+
+RAW_LICENSE = "AIT Log Data Set V2.0 (CC BY-NC-SA 4.0)"
 
 _STYLE = """
 body{font:15px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#1a2230;max-width:860px;margin:2rem auto;padding:0 1.2rem}
@@ -37,6 +40,7 @@ def _asset(detail, ip):
 
 
 def render(detail, overview, evidence):
+    raw_lines = list({(r["sha256"], r["no"]): r for a in detail["answers"].values() for r in a["raw_lines"]}.values())
     number, decisions = detail["incident"]["id"], detail["decisions"]
     last = decisions[-1] if decisions else None
     final = last and last["kind"] != "reopen"
@@ -84,13 +88,19 @@ def render(detail, overview, evidence):
             continue
         basis = [f"경보 {', '.join(f'행 {i}' for i in a['alerts'])}"] if a["alerts"] else []
         basis += [_asset(detail, ip) for ip in a["assets"]]
+        basis += [f"원본 {r['path']} {r['no']}행" for r in a["raw_lines"]]
         if a["source_ref"]:
-            basis.append(f"{a['source_ref']} (분석가가 직접 확인했다고 기록)")
+            basis.append(a["source_ref"] + (f" (시스템 조회 기록 {', '.join(f'{i}번' for i in a['lookups'])})"
+                                            if a["lookups"] else " (분석가의 기록. 시스템이 확인하지 않음)"))
         if a["checked_from"] is not None and a["checked_to"] is not None:
             basis.append(f"{clock(a['checked_from'])} – {clock(a['checked_to'])}")
         rows.append((f"{q.id} {q.text}", f"{rules.RESULTS[a['result']]} / {rules.OBSERVATIONS[a['observation']]}",
                      a["note"], " · ".join(basis)))
     out.append("<h2>조사 질문</h2>" + _table(("질문", "결과 / 관측", "메모", "근거"), rows))
+    if detail["lookups"]:
+        out.append("<h2>원본 로그 조회 기록</h2>" + _table(("번호", "로그", "범위", "찾은 글자", "결과", "표시/전체"), [
+            (r["id"], f"{_asset(detail, r['server'])} {r['log']}", f"{clock(r['begin'])} – {clock(r['end'])}",
+             r["text"] or "전체", STATUSES[r["status"]], f"{r['shown']:,}/{r['total']:,}") for r in detail["lookups"]]))
     if detail["links"]:
         verdicts = {"linked": "함께 조사", "unrelated": "관련 없음", "undone": "연결 해제"}
         out.append("<h2>사건 연결 이력</h2>" + _table(("시각", "사건", "판단", "메모"), [
@@ -101,13 +111,18 @@ def render(detail, overview, evidence):
     out.append("<h2>근거 원문</h2>" + ("".join(
         f"<p class='note'>행 {a['line_no']} · {clock(a['ts'])} · {escape(a['server'])} · {escape(a['location'])} · "
         f"규칙 {escape(a['rule_id'])} 등급 {a['level']}</p><pre>{escape(a['full_log'] or a['raw'])}</pre>"
-        for a in evidence) or "<p>근거로 지정한 경보가 없습니다.</p>"))
+        for a in evidence) + "".join(
+        f"<p class='note'>원본 로그 {escape(r['path'])} {r['no']}행 · {clock(r['ts']) if r['ts'] else '시각 없음'}</p>"
+        f"<pre>{escape(r['text'])}</pre>" for r in raw_lines)
+        or "<p>근거로 지정한 경보나 원본 행이 없습니다.</p>"))
     source = overview["source"]
+    raw_note = (f"<li>원본 로그 행은 {escape(RAW_LICENSE)} 자료입니다. 비상업 목적에만 쓰고, 공유할 때 출처와 같은 조건을 지키십시오.</li>"
+                if raw_lines else "")
     out.append("<h2>자료와 한계</h2><ul>"
                f"<li>원본 파일 SHA-256 {escape(source['sha256'])}. 근거의 '행'은 이 파일의 행 번호입니다.</li>"
                f"<li>출처: {escape(source['origin'])} · {escape(source['license'])}. 중복 표시와 사건 묶음은 이 도구가 추가했습니다.</li>"
                "<li>경보는 조사할 신호이며 침해의 확정이 아닙니다. 연결은 함께 조사한다는 뜻이며 인과관계나 같은 행위자를 뜻하지 않습니다.</li>"
-               "<li>경보가 없는 구간은 활동이 없었다는 뜻이 아닙니다. 이 도구는 아직 원본 로그를 직접 조회하지 않습니다.</li></ul>")
+               "<li>경보가 없는 구간은 활동이 없었다는 뜻이 아닙니다. 원본 로그는 조회 기록에 적힌 범위만 확인했습니다.</li>" + raw_note + "</ul>")
     return ("<!doctype html><html lang='ko'><head><meta charset='utf-8'>"
             f"<meta http-equiv='Content-Security-Policy' content=\"{CSP}\">"
             f"<title>사건 #{number} 인수인계 보고서</title><style>{_STYLE}</style></head><body><main>"

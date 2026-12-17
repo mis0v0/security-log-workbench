@@ -14,9 +14,9 @@ import time
 
 from app.soc import rules
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 LINK_WINDOW = 24 * 3600
-NEARBY = 3600
+NEARBY = rules.MARGIN
 
 _SCHEMA = """
 CREATE TABLE source_file (id INTEGER PRIMARY KEY, sha256 TEXT NOT NULL, name TEXT NOT NULL,
@@ -33,18 +33,27 @@ CREATE TABLE alert (id INTEGER PRIMARY KEY, source_file INTEGER NOT NULL REFEREN
 CREATE INDEX alert_incident ON alert(incident, ts);
 CREATE INDEX alert_source ON alert(src_ip, ts);
 CREATE INDEX alert_copy ON alert(copy_of);
-CREATE TABLE asset (ip TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, shared INTEGER, basis TEXT NOT NULL);
+CREATE TABLE asset (ip TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, shared INTEGER, basis TEXT NOT NULL,
+  zone TEXT, kind TEXT);
 CREATE TABLE answer (id INTEGER PRIMARY KEY, incident INTEGER NOT NULL REFERENCES incident(id),
   question TEXT NOT NULL, result TEXT NOT NULL, observation TEXT NOT NULL, note TEXT NOT NULL,
   source_ref TEXT NOT NULL, checked_from REAL, checked_to REAL, alerts TEXT NOT NULL, assets TEXT NOT NULL,
-  at REAL NOT NULL);
+  at REAL NOT NULL, raw_lines TEXT NOT NULL DEFAULT '[]', lookups TEXT NOT NULL DEFAULT '[]');
 CREATE TABLE link_review (id INTEGER PRIMARY KEY, incident INTEGER NOT NULL REFERENCES incident(id),
   other INTEGER NOT NULL REFERENCES incident(id), verdict TEXT NOT NULL, facts TEXT NOT NULL,
   note TEXT NOT NULL, at REAL NOT NULL);
 CREATE TABLE decision (id INTEGER PRIMARY KEY, incident INTEGER NOT NULL REFERENCES incident(id),
   kind TEXT NOT NULL, reason TEXT NOT NULL, next_steps TEXT NOT NULL, snapshot TEXT NOT NULL, at REAL NOT NULL);
 """
-_APPEND_ONLY = ("source_file", "alert", "answer", "link_review", "decision")
+# Added in version 2. Also run, unchanged, when an older store is upgraded.
+_SCHEMA_2 = """
+CREATE TABLE lookup (id INTEGER PRIMARY KEY, incident INTEGER REFERENCES incident(id), server TEXT NOT NULL,
+  log TEXT NOT NULL, begin REAL NOT NULL, end REAL NOT NULL, text TEXT NOT NULL, offset INTEGER NOT NULL,
+  status TEXT NOT NULL, total INTEGER NOT NULL, shown INTEGER NOT NULL, at REAL NOT NULL);
+CREATE INDEX lookup_incident ON lookup(incident);
+CREATE INDEX alert_text ON alert(json_extract(raw, '$.full_log'));
+"""
+_APPEND_ONLY = ("source_file", "alert", "answer", "link_review", "decision", "lookup")
 
 
 class StoreError(Exception):
@@ -73,7 +82,7 @@ def _connect(path):
 
 
 @contextmanager
-def opened(path, write=False):
+def opened(path, write=False, raw=None):
     try:
         connection = _connect(path)
     except sqlite3.OperationalError:
@@ -82,6 +91,11 @@ def opened(path, write=False):
     try:
         if connection.execute("PRAGMA user_version").fetchone()[0] != SCHEMA_VERSION:
             raise StoreError("저장소 형식이 이 버전과 다릅니다.", "NO_STORE")
+        if raw is not None and Path(raw).exists():  # read-only, for totals across both files
+            try:
+                connection.execute("ATTACH ? AS rawlog", (f"{Path(raw).absolute().as_uri()}?mode=ro",))
+            except sqlite3.Error:
+                pass  # the lookup itself opens the file again and records "failed"
         connection.execute("BEGIN IMMEDIATE" if write else "BEGIN")
         yield connection
         connection.execute("COMMIT")
@@ -93,7 +107,58 @@ def opened(path, write=False):
         connection.close()
 
 
-def create(path, sha256, dataset, alerts, incidents, assets, gap):
+def _protect(connection, tables):
+    for table in tables:
+        for action in ("UPDATE", "DELETE"):
+            connection.execute(f"CREATE TRIGGER {table}_{action.lower()} BEFORE {action} ON {table} "
+                               "BEGIN SELECT RAISE(ABORT, 'append-only'); END")
+
+
+def _insert_assets(connection, assets):
+    for item in (assets or {}).get("assets", ()):
+        connection.execute("INSERT INTO asset (ip, name, role, shared, basis, zone, kind) VALUES (?,?,?,?,?,?,?)",
+                           (item["ip"], item["name"], item["role"], item["shared"], assets["basis"],
+                            item.get("zone"), item.get("kind")))
+
+
+def upgrade(path, assets_for):
+    """Bring a version 1 store to version 2. A full copy is kept beside it first."""
+    path = Path(path)
+    try:
+        connection = _connect(path)
+    except sqlite3.OperationalError:
+        return None
+    try:
+        if connection.execute("PRAGMA user_version").fetchone()[0] != 1:
+            return None
+        backup = path.with_name(path.name + ".v1")
+        with new_file(backup) as copy:
+            connection.backup(copy)
+        connection.execute("BEGIN IMMEDIATE")
+        try:
+            for statement in ("ALTER TABLE asset ADD COLUMN zone TEXT", "ALTER TABLE asset ADD COLUMN kind TEXT",
+                              "ALTER TABLE answer ADD COLUMN raw_lines TEXT NOT NULL DEFAULT '[]'",
+                              "ALTER TABLE answer ADD COLUMN lookups TEXT NOT NULL DEFAULT '[]'",
+                              *filter(str.strip, _SCHEMA_2.split(";"))):
+                connection.execute(statement)
+            _protect(connection, ("lookup",))
+            assets = assets_for(connection.execute("SELECT sha256 FROM source_file").fetchone()[0])
+            if assets:
+                connection.execute("DELETE FROM asset")
+                _insert_assets(connection, assets)
+            connection.execute("PRAGMA user_version = 2")
+            connection.execute("COMMIT")
+        except BaseException:
+            connection.execute("ROLLBACK")
+            raise
+        return backup
+    finally:
+        connection.close()
+
+
+@contextmanager
+def new_file(path):
+    """A connection to a file that did not exist. Nothing is ever overwritten."""
     path = Path(path)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     try:
@@ -105,43 +170,42 @@ def create(path, sha256, dataset, alerts, incidents, assets, gap):
     try:
         connection = _connect(path)
         try:
-            connection.executescript(_SCHEMA)
-            for table in _APPEND_ONLY:
-                for action in ("UPDATE", "DELETE"):
-                    connection.execute(
-                        f"CREATE TRIGGER {table}_{action.lower()} BEFORE {action} ON {table} "
-                        "BEGIN SELECT RAISE(ABORT, 'append-only'); END")
-            connection.execute("BEGIN")
-            connection.execute("PRAGMA defer_foreign_keys = ON")
-            connection.execute("INSERT INTO source_file VALUES (1,?,?,?,?,?,?)",
-                               (sha256, dataset.name, dataset.origin, dataset.license, time.time(), gap))
-            copies = {}
-            for a in alerts:
-                if a["copy_of"] is not None:
-                    copies.setdefault(a["copy_of"], []).append(a)
-            for number, group in enumerate(incidents, 1):
-                own = [c for a in group for c in copies.get(a["line_no"], ())]
-                connection.execute(
-                    "INSERT INTO incident (id, server, begin, end, alerts, copies, max_level, copy_max_level) "
-                    "VALUES (?,?,?,?,?,?,?,?)",
-                    (number, group[0]["server"], group[0]["ts"], group[-1]["ts"], len(group), len(own),
-                     max(a["level"] for a in group), max((c["level"] for c in own), default=None)))
-                # One source file per store, so the line number is the alert id.
-                connection.executemany(
-                    "INSERT INTO alert VALUES (:line_no, 1, :line_no, :incident, :ts, :server, :src_ip, "
-                    ":src_account, :dst_account, :rule_id, :rule_text, :level, :location, :raw, "
-                    ":copy_of, :copy_basis)",
-                    [{**a, "incident": number} for a in group + own])
-            for item in (assets or {}).get("assets", ()):
-                connection.execute("INSERT INTO asset VALUES (?,?,?,?,?)",
-                                   (item["ip"], item["name"], item["role"], item["shared"], assets["basis"]))
-            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
-            connection.execute("COMMIT")
+            yield connection
         finally:
             connection.close()
     except BaseException:
         path.unlink(missing_ok=True)  # only the file this call created
         raise
+
+
+def create(path, sha256, dataset, alerts, incidents, assets, gap):
+    with new_file(path) as connection:
+        connection.executescript(_SCHEMA + _SCHEMA_2)
+        _protect(connection, _APPEND_ONLY)
+        connection.execute("BEGIN")
+        connection.execute("PRAGMA defer_foreign_keys = ON")
+        connection.execute("INSERT INTO source_file VALUES (1,?,?,?,?,?,?)",
+                           (sha256, dataset.name, dataset.origin, dataset.license, time.time(), gap))
+        copies = {}
+        for a in alerts:
+            if a["copy_of"] is not None:
+                copies.setdefault(a["copy_of"], []).append(a)
+        for number, group in enumerate(incidents, 1):
+            own = [c for a in group for c in copies.get(a["line_no"], ())]
+            connection.execute(
+                "INSERT INTO incident (id, server, begin, end, alerts, copies, max_level, copy_max_level) "
+                "VALUES (?,?,?,?,?,?,?,?)",
+                (number, group[0]["server"], group[0]["ts"], group[-1]["ts"], len(group), len(own),
+                 max(a["level"] for a in group), max((c["level"] for c in own), default=None)))
+            # One source file per store, so the line number is the alert id.
+            connection.executemany(
+                "INSERT INTO alert VALUES (:line_no, 1, :line_no, :incident, :ts, :server, :src_ip, "
+                ":src_account, :dst_account, :rule_id, :rule_text, :level, :location, :raw, "
+                ":copy_of, :copy_basis)",
+                [{**a, "incident": number} for a in group + own])
+        _insert_assets(connection, assets)
+        connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
+        connection.execute("COMMIT")
 
 
 # --- reading -------------------------------------------------------------
@@ -153,33 +217,62 @@ def _rows(db, sql, *args):
 def overview(db):
     source = _rows(db, "SELECT sha256, name, origin, license, gap_seconds FROM source_file")[0]
     counts = db.execute("SELECT count(*), count(copy_of) FROM alert").fetchone()
-    return {"source": source, "raw": counts[0], "copies": counts[1], "analyzed": counts[0] - counts[1],
+    period = list(db.execute("SELECT min(ts), max(ts) FROM alert").fetchone())
+    return {"source": source, "period": period, "raw": counts[0], "copies": counts[1], "analyzed": counts[0] - counts[1],
             "states": {r["state"]: r["n"] for r in _rows(
                 db, "SELECT state, count(*) n FROM incident WHERE lead_id IS NULL GROUP BY state")},
             "servers": _rows(db, "SELECT DISTINCT i.server ip, a.name, a.role FROM incident i "
                                  "LEFT JOIN asset a ON a.ip = i.server ORDER BY a.name IS NULL, a.name, i.server")}
 
 
-_SORTS = {"level": "i.max_level DESC, coalesce(i.copy_max_level, 0) DESC, i.begin",
+_SORTS = {"priority": "i.begin", "level": "i.max_level DESC, coalesce(i.copy_max_level, 0) DESC, i.begin",
           "time": "i.begin", "recent": "i.begin DESC", "alerts": "i.alerts DESC, i.begin"}
 
 
-def queue(db, *, state=None, server=None, sort="level", offset=0, limit=50):
+def _like(text):
+    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+
+
+def queue(db, reasons, *, state=None, server=None, reason=None, level=0, begin=None, end=None, text="",
+          sort="priority", offset=0, limit=50):
     where, args = ["i.lead_id IS NULL"], []
     for column, value in (("state", state), ("server", server)):
         if value:
             where.append(f"i.{column} = ?")
             args.append(value)
-    clause = " AND ".join(where)
-    total = db.execute(f"SELECT count(*) FROM incident i WHERE {clause}", args).fetchone()[0]
-    items = _rows(db, f"SELECT i.*, a.name server_name, a.role server_role, "
+    family = "SELECT 1 FROM incident m WHERE (m.id = i.id OR m.lead_id = i.id)"
+    for condition, value in (("m.max_level >= ?", level or None), ("m.end >= ?", begin), ("m.begin <= ?", end)):
+        if value is not None:
+            where.append(f"EXISTS ({family} AND {condition})")
+            args.append(value)
+    if text.startswith("#") and text[1:].isdecimal():
+        where.append(f"EXISTS ({family} AND m.id = ?)")
+        args.append(min(int(text[1:]), 2**53))
+    elif text:
+        columns = ("x.rule_text", "x.rule_id", "x.src_ip", "x.server", "x.src_account", "x.dst_account", "n.name")
+        where.append("i.id IN (SELECT coalesce(m.lead_id, m.id) FROM alert x JOIN incident m ON m.id = x.incident "
+                     "LEFT JOIN asset n ON n.ip IN (x.server, x.src_ip) WHERE "
+                     + " OR ".join(f"{c} LIKE ? ESCAPE '\\'" for c in columns) + ")")
+        args += [_like(text)] * len(columns)
+    found = _rows(db, "SELECT i.*, a.name server_name, a.role server_role, "
                       "(SELECT count(*) FROM incident m WHERE m.lead_id = i.id) linked, "
                       "(SELECT kind FROM decision d WHERE d.incident = i.id ORDER BY d.id DESC LIMIT 1) decision "
-                      f"FROM incident i LEFT JOIN asset a ON a.ip = i.server WHERE {clause} "
-                      f"ORDER BY {_SORTS[sort]}, i.id LIMIT ? OFFSET ?", *args, limit, offset)
+                      f"FROM incident i LEFT JOIN asset a ON a.ip = i.server WHERE {' AND '.join(where)} "
+                      f"ORDER BY {_SORTS[sort]}, i.id", *args)
+    for item in found:
+        item["reasons"] = reasons.get(item["id"], [])
+    if reason:
+        found = [i for i in found if any(r["key"] == reason for r in i["reasons"])]
+    if sort == "priority":  # more independent reasons first; the count itself is shown
+        found.sort(key=lambda i: (-len(i["reasons"]), -i["max_level"], i["begin"], i["id"]))
+    items = found[offset:offset + limit]
     for item in items:
         item["rules"] = _top_rules(db, item["id"])
-    return {"total": total, "items": items}
+        if item["linked"]:  # totals of the whole investigation, not only its first incident
+            item.update(_rows(db, "SELECT min(begin) begin, max(end) end, sum(alerts) alerts, sum(copies) copies, "
+                                  "max(max_level) max_level, max(copy_max_level) copy_max_level FROM incident "
+                                  "WHERE id = ? OR lead_id = ?", item["id"], item["id"])[0])
+    return {"total": len(found), "items": items}
 
 
 def _top_rules(db, incident, limit=3):
@@ -259,7 +352,8 @@ def _candidates(db, group):
 def _answers(db, lead):
     latest = {}
     for row in _rows(db, "SELECT * FROM answer WHERE incident = ? ORDER BY id", lead):
-        row["alerts"], row["assets"] = json.loads(row["alerts"]), json.loads(row["assets"])
+        for column in ("alerts", "assets", "raw_lines", "lookups"):
+            row[column] = json.loads(row[column])
         latest[row["question"]] = row
     return latest
 
@@ -270,8 +364,9 @@ def _evaluate(db, group, answers):
     present = {r[0] for r in db.execute(
         f"SELECT id FROM alert WHERE id IN ({_marks(used)}) AND incident IN ({_marks(numbers)})",
         [*used, *numbers])}
+    nearby = [c["id"] for c in _candidates(db, group) if abs(c["gap"]) <= NEARBY and c["unrelated"] is None]
     return rules.evaluate(answers, begin=min(m["begin"] for m in group),
-                          end=max(m["end"] for m in group), alert_ids=present)
+                          end=max(m["end"] for m in group), alert_ids=present, nearby=nearby)
 
 
 def detail(db, number):
@@ -308,6 +403,7 @@ def detail(db, number):
         "answers": answers, "evaluation": _evaluate(db, group, answers),
         "links": _rows(db, "SELECT * FROM link_review WHERE incident = ? ORDER BY id", number),
         "decisions": _rows(db, "SELECT id, kind, reason, next_steps, at FROM decision WHERE incident = ? ORDER BY id", number),
+        "lookups": _rows(db, f"SELECT * FROM lookup WHERE incident IN ({marks}) ORDER BY id", *numbers),
         "answer_history": _rows(db, "SELECT question, result, observation, note, at FROM answer WHERE incident = ? ORDER BY id", number),
     }
 
@@ -343,7 +439,9 @@ def alert(db, number):
     item = found[0]
     item["copies"] = _rows(db, "SELECT line_no, location, rule_id, rule_text, level, copy_basis FROM alert "
                                "WHERE copy_of = ? ORDER BY id", number)
-    item["full_log"] = json.loads(item["raw"]).get("full_log")
+    parsed = json.loads(item["raw"])
+    item["full_log"] = parsed.get("full_log")
+    item["groups"] = [g for g in parsed["rule"].get("groups") or [] if type(g) is str]
     return item
 
 
@@ -367,6 +465,42 @@ def _touch(db, number, state="investigating"):
     db.execute("UPDATE incident SET revision = revision + 1, state = ? WHERE id = ?", (state, number))
 
 
+def record_lookup(db, incident, result):
+    """Keep what was asked and what came back, including failures."""
+    if incident is not None:
+        incident = _incident(db, incident)["lead_id"] or incident
+    return db.execute(
+        "INSERT INTO lookup (incident, server, log, begin, end, text, offset, status, total, shown, at) "
+        "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+        (incident, result["server"], result["log"], result["begin"], result["end"], result["text"], result["offset"],
+         result["status"], result["total"], len(result["rows"]), time.time())).lastrowid
+
+
+def _verified_span(db, group, ids, question):
+    """The longest unbroken time range of one log that this system really looked up."""
+    numbers = [m["id"] for m in group]
+    found = _rows(db, f"SELECT * FROM lookup WHERE id IN ({_marks(ids)}) AND incident IN ({_marks(numbers)})",
+                  *ids, *numbers)
+    if len(found) != len(ids):
+        raise StoreError("이 사건에서 실행하지 않은 조회는 근거로 쓸 수 없습니다.")
+    unusable = [r for r in found if r["status"] not in ("found", "none")]
+    if unusable:
+        raise StoreError("끝까지 조회되지 않은 기록은 '원본 로그 확인'의 근거가 될 수 없습니다.")
+    if question == "Q3":  # "any other activity on this server" needs that server, unfiltered
+        if any(r["text"] for r in found):
+            raise StoreError("Q3은 글자로 거른 조회로 확인할 수 없습니다. 찾을 글자 없이 조회한 기록을 고르십시오.")
+        if not {r["server"] for r in found} <= {m["server"] for m in group}:
+            raise StoreError("Q3의 근거는 이 사건의 서버를 조회한 기록이어야 합니다.")
+    spans = []
+    for row in sorted(found, key=lambda r: (r["server"], r["log"], r["begin"])):
+        last = spans[-1] if spans else None
+        if last and last[:2] == [row["server"], row["log"]] and row["begin"] <= last[3] + 1:
+            last[3] = max(last[3], row["end"])
+        else:
+            spans.append([row["server"], row["log"], row["begin"], row["end"]])
+    return max(spans, key=lambda s: s[3] - s[2])
+
+
 def save_answer(db, number, revision, answer):
     _require_open(_editable(db, number, revision))
     group = _members(db, number)
@@ -380,14 +514,20 @@ def save_answer(db, number, revision, answer):
     usable = {r[0] for r in db.execute("SELECT ip FROM asset")} & (sources | {m["server"] for m in group})
     if not set(answer["assets"]) <= usable:
         raise StoreError("이 사건과 관련 없는 자산은 근거로 쓸 수 없습니다.")
+    if answer["lookups"] and answer["observation"] == "raw_checked":
+        server, log, *span = _verified_span(db, group, sorted(set(answer["lookups"])), answer["question"])
+        answer = {**answer, "source_ref": f"{server} {log}", "checked_from": span[0], "checked_to": span[1]}
+    elif answer["lookups"]:
+        raise StoreError("조회 기록은 '원본 로그 확인'에만 붙일 수 있습니다.")
     problems = rules.answer_problems(answer, has_source_ip=bool(sources))
     if problems:
         raise StoreError("답을 저장할 수 없습니다.", reasons=problems)
     db.execute("INSERT INTO answer (incident, question, result, observation, note, source_ref, checked_from, "
-               "checked_to, alerts, assets, at) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+               "checked_to, alerts, assets, at, raw_lines, lookups) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                (number, answer["question"], answer["result"], answer["observation"], answer["note"],
                 answer["source_ref"], answer["checked_from"], answer["checked_to"], json.dumps(ids),
-                json.dumps(sorted(set(answer["assets"]))), time.time()))
+                json.dumps(sorted(set(answer["assets"]))), time.time(),
+                json.dumps(answer["raw_lines"], ensure_ascii=False), json.dumps(sorted(set(answer["lookups"])))))
     _touch(db, number)
 
 

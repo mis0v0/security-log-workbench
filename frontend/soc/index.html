@@ -5,18 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>보안관제 작업대</title>
-<link rel="stylesheet" href="/soc/style.css">
-<script type="module" src="/soc/app.js"></script>
+<link rel="stylesheet" href="/soc/static/style.css">
+<script src="/soc/static/vendor/d3.min.js" defer></script>
+<script type="module" src="/soc/static/app.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">본문으로 이동</a>
-<header class="top">
-  <a class="brand" href="#/">보안관제 작업대</a>
-  <nav aria-label="주 메뉴"><a id="nav-queue" href="#/">대기열</a></nav>
-  <p id="source"></p>
+<header class="rail glass">
+  <a class="brand" href="#/" aria-label="보안관제 작업대, 관제 현황">
+    <svg viewBox="0 0 40 40" aria-hidden="true"><path class="b1" d="M20 3 35 11.500V28.500L20 37 5 28.500V11.500Z"/><path class="b2" d="M5 11.500 20 20 35 11.500M20 20V37"/><circle cx="20" cy="20" r="3.200"/></svg>
+  </a>
+  <nav aria-label="주 메뉴">
+    <a href="#/" data-page="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 21 8 12 13 3 8ZM3 12.500 12 17.500 21 12.500M3 17 12 22 21 17"/></svg>관제 현황</a>
+    <a href="#/queue" data-page="queue"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5H20M4 12H20M4 19H13M17 17 19 19 22 15"/></svg>대기열</a>
+    <a href="#/logs" data-page="logs"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3H15L19 7V21H6ZM9 11H16M9 15H16M9 7H12"/></svg>원본 로그</a>
+  </nav>
+  <p class="replay" id="source"><b>기록 재생</b></p>
 </header>
-<p id="notice" role="alert" hidden></p>
-<main id="main" tabindex="-1"><p class="empty">불러오는 중입니다.</p></main>
+<div class="page">
+  <p id="notice" class="glass" role="alert" hidden></p>
+  <main id="main" tabindex="-1"><p class="empty">불러오는 중입니다.</p></main>
+</div>
 <p id="live" class="sr" role="status"></p>
 <noscript>이 화면은 JavaScript가 필요합니다.</noscript>
 </body>

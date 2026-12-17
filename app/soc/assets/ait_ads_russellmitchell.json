@@ -1,15 +1,25 @@
 {
-  "basis": "AIT-ADS 경보의 predecoder.hostname과 로그 파일 이름. VPN 역할은 AIT-LDS v2의 servers.yaml과 대조함",
+  "basis": "AIT-ADS 경보의 호스트 이름과 로그 파일 이름. 주소, 구역, 단말 이름은 AIT-LDS v2의 servers.yaml과 대조함. 자료에 있어도 일반 자산 목록에 오를 수 없는 장비는 넣지 않음",
   "assets": [
-    {"ip": "10.143.2.4", "name": "intranet-server", "role": "사내 웹 서버", "shared": false},
-    {"ip": "172.19.131.174", "name": "vpn", "role": "VPN 서버", "shared": true},
-    {"ip": "172.19.130.4", "name": "mail", "role": "메일·웹메일 서버", "shared": true},
-    {"ip": "192.168.231.56", "name": "davey-mail", "role": "메일·웹메일 서버", "shared": true},
-    {"ip": "192.168.231.164", "name": "morris-mail", "role": "메일·웹메일 서버", "shared": true},
-    {"ip": "172.19.130.68", "name": "webserver", "role": "웹 프록시 서버", "shared": true},
-    {"ip": "172.19.128.1", "name": "inet-firewall", "role": "인터넷 방화벽", "shared": null},
-    {"ip": "172.19.130.106", "name": "cloud-share", "role": "파일 공유 서버", "shared": null},
-    {"ip": "10.143.0.103", "name": "internal-share", "role": "사내 파일 공유 서버", "shared": null},
-    {"ip": "192.168.231.254", "name": "inet-dns", "role": "DNS 서버", "shared": null}
+    {"ip": "10.143.2.4", "name": "intranet-server", "role": "사내 웹 서버", "shared": false, "zone": "intranet", "kind": "server"},
+    {"ip": "10.143.0.103", "name": "internal-share", "role": "사내 파일 공유 서버", "shared": null, "zone": "intranet", "kind": "storage"},
+    {"ip": "10.143.0.35", "name": "monitoring", "role": "모니터링 서버", "shared": null, "zone": "intranet", "kind": "server"},
+    {"ip": "10.143.1.78", "name": "internal-employee-0", "role": "사내 직원 단말", "shared": false, "zone": "intranet", "kind": "workstation"},
+    {"ip": "10.143.2.91", "name": "internal-employee-1", "role": "사내 직원 단말", "shared": false, "zone": "intranet", "kind": "workstation"},
+    {"ip": "10.143.2.25", "name": "internal-employee-2", "role": "사내 직원 단말", "shared": false, "zone": "intranet", "kind": "workstation"},
+    {"ip": "10.143.3.65", "name": "internal-employee-3", "role": "사내 직원 단말", "shared": false, "zone": "intranet", "kind": "workstation"},
+    {"ip": "172.19.131.174", "name": "vpn", "role": "VPN 서버", "shared": true, "zone": "dmz", "kind": "vpn"},
+    {"ip": "172.19.130.4", "name": "mail", "role": "메일·웹메일 서버", "shared": true, "zone": "dmz", "kind": "mail"},
+    {"ip": "172.19.130.68", "name": "webserver", "role": "웹 프록시 서버", "shared": true, "zone": "dmz", "kind": "server"},
+    {"ip": "172.19.130.106", "name": "cloud-share", "role": "파일 공유 서버", "shared": null, "zone": "dmz", "kind": "storage"},
+    {"ip": "172.19.128.1", "name": "inet-firewall", "role": "인터넷 방화벽", "shared": true, "zone": "dmz", "kind": "firewall"},
+    {"ip": "192.168.230.4", "name": "inet-firewall", "role": "인터넷 방화벽(외부 쪽 주소)", "shared": true, "zone": "dmz", "kind": "firewall"},
+    {"ip": "10.143.0.1", "name": "inet-firewall", "role": "인터넷 방화벽(사내 쪽 주소)", "shared": true, "zone": "dmz", "kind": "firewall"},
+    {"ip": "192.168.231.56", "name": "davey-mail", "role": "외부 메일 서버", "shared": true, "zone": "external", "kind": "mail"},
+    {"ip": "192.168.231.164", "name": "morris-mail", "role": "외부 메일 서버", "shared": true, "zone": "external", "kind": "mail"},
+    {"ip": "192.168.231.254", "name": "inet-dns", "role": "외부 DNS 서버", "shared": null, "zone": "external", "kind": "server"},
+    {"ip": "192.168.231.127", "name": "remote-employee-0", "role": "원격 근무자 단말", "shared": false, "zone": "external", "kind": "workstation"},
+    {"ip": "192.168.230.95", "name": "remote-employee-1", "role": "원격 근무자 단말", "shared": false, "zone": "external", "kind": "workstation"},
+    {"ip": "192.168.230.165", "name": "remote-employee-2", "role": "원격 근무자 단말", "shared": false, "zone": "external", "kind": "workstation"}
   ]
 }

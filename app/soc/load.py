@@ -84,7 +84,7 @@ def parse_alert(line_no, line):
         "copy_of": None, "copy_basis": None,
         # Used only to recognise copies, not stored as columns.
         "_log": item.get("full_log"),
-        "_sid": signature.get("signature_id") or str(data.get("id") or "").split(":")[1:2],
+        "_sid": str(signature.get("signature_id") or "".join(str(data.get("id") or "").split(":")[1:2])),
         "_dst": data.get("dest_ip") or str(data.get("dstip") or "").rsplit(":", 1)[0],
     }
 
@@ -96,12 +96,11 @@ def mark_copies(alerts):
     """
     eve = defaultdict(deque)
     for a in alerts:
-        if a["location"].endswith("eve.json"):
+        if a["location"].endswith("eve.json") and a["_sid"]:  # without a signature nothing can be matched
             eve[a["server"], int(a["ts"]), a["_sid"], a["src_ip"], a["_dst"]].append(a)
     for a in alerts:
         if a["location"].endswith("fast.log"):
-            sid = a["_sid"][0] if a["_sid"] else None
-            match = eve.get((a["server"], int(a["ts"]), sid, a["src_ip"], a["_dst"]))
+            match = eve.get((a["server"], int(a["ts"]), a["_sid"], a["src_ip"], a["_dst"]))
             if match:
                 a["copy_of"] = match.popleft()["line_no"]
                 a["copy_basis"] = "Suricata가 같은 탐지를 fast.log와 eve.json에 함께 기록"
