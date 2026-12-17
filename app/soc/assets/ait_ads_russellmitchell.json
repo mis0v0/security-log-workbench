@@ -1,0 +1,15 @@
+{
+  "basis": "AIT-ADS 경보의 predecoder.hostname과 로그 파일 이름. VPN 역할은 AIT-LDS v2의 servers.yaml과 대조함",
+  "assets": [
+    {"ip": "10.143.2.4", "name": "intranet-server", "role": "사내 웹 서버", "shared": false},
+    {"ip": "172.19.131.174", "name": "vpn", "role": "VPN 서버", "shared": true},
+    {"ip": "172.19.130.4", "name": "mail", "role": "메일·웹메일 서버", "shared": true},
+    {"ip": "192.168.231.56", "name": "davey-mail", "role": "메일·웹메일 서버", "shared": true},
+    {"ip": "192.168.231.164", "name": "morris-mail", "role": "메일·웹메일 서버", "shared": true},
+    {"ip": "172.19.130.68", "name": "webserver", "role": "웹 프록시 서버", "shared": true},
+    {"ip": "172.19.128.1", "name": "inet-firewall", "role": "인터넷 방화벽", "shared": null},
+    {"ip": "172.19.130.106", "name": "cloud-share", "role": "파일 공유 서버", "shared": null},
+    {"ip": "10.143.0.103", "name": "internal-share", "role": "사내 파일 공유 서버", "shared": null},
+    {"ip": "192.168.231.254", "name": "inet-dns", "role": "DNS 서버", "shared": null}
+  ]
+}

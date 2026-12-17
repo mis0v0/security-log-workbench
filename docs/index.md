@@ -4,7 +4,7 @@
 
 [아키텍처](architecture.md) · [연구 인덱스](research_index.md) · [지원·보안 계약](../SUPPORT.md)
 
-- **현재 개발 방향:** [SOC 워크벤치 제품 정의와 결정](soc/README.md) · [설계](soc/design.md) · [SOC-1 범위](soc/soc-1.md) — SOC-0 설계 단계이며 구현 전이다.
+- **현재 개발 방향:** [SOC 워크벤치 제품 정의와 결정](soc/README.md) · [설계](soc/design.md) · [SOC-1 범위](soc/soc-1.md) — 공개 경보로 사건 하나를 끝까지 처리하는 SOC-1까지 구현했다.
 
 ## 처음 읽는 길
 
