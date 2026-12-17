@@ -1,6 +1,6 @@
 // The overview fits one desktop screen: situation on the left, relations and the
 // selected item in the centre, what to look at first on the right.
-import { h, fill, num, span, full, api, explain, notice, announce, show, shared, query, label, STATES, levelMark, stateMark, reasonList, serverName } from "./ui.js";
+import { $, h, fill, num, span, full, api, explain, notice, announce, show, shared, query, label, STATES, levelMark, stateMark, reasonList, serverName } from "./ui.js";
 import { Hologram, relationList, KINDS } from "./graph.js";
 import { timeline, dayButtons } from "./charts.js";
 import { SHORT } from "./queue.js";
@@ -17,7 +17,7 @@ export async function showOverview(params, current) {
   let reason = params.get("reason") || "", pick = params.get("pick") || "", turn = 0, picked = 0;
   let [situation, data, list] = await load();
   if (!current()) return;
-  document.title = "관제 현황 - 보안관제 작업대";
+  document.title = "관제 현황 - Security Log Workbench";
   const { overview } = shared, options = { accounts: false, silent: false, kinds: new Set(["packet", "record", "account", "switch"]) };
 
   // Filters and the selection stay in the address, so "back" returns to the same view.
@@ -178,10 +178,10 @@ export async function showOverview(params, current) {
     h("div", { cls: "column right" },
       h("section", { cls: "glass panel", "aria-label": "먼저 볼 사건" }, head("먼저 볼 사건", reasonPick), cards, h("div", { cls: "row between foot-row" }, allCases, h("span", { cls: "small soft" }, "위험 점수 아님"))),
       coverage(situation.coverage)));
+  $("tools").replaceChildren(h("div", { cls: "glass capsule common", role: "group", "aria-label": "공통 필터" }, h("span", { cls: "small soft" }, "기간 (UTC)"), days, h("label", { cls: "row" }, h("span", { cls: "small soft" }, "서버"), servers), h("div", { cls: "find" }, find, hits), reset));
   draw();
   show(h("div", { cls: "dash", onkeydown: (e) => { if (e.key !== "Escape") return; if (stage.classList.contains("large")) enlarge(false); else if (holo.selected) holo.select(null); } },
     h("h1", { cls: "sr" }, "관제 현황"),
-    h("div", { cls: "glass common", role: "group", "aria-label": "공통 필터" }, h("span", { cls: "small soft" }, "기간 (UTC)"), days, h("label", { cls: "row" }, h("span", { cls: "small soft" }, "서버"), servers), h("div", { cls: "find" }, find, hits), reset),
     columns));
   if (filter.begin) chart.set([filter.begin, Math.round(filter.end + .001)], false);
   restore();

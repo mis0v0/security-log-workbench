@@ -7,7 +7,7 @@ export const SHORT = { privilege: "권한·계정 변경", high: "등급 7 이�
 export async function showQueue(params, current) {
   const data = await api(`incidents?${params}`);
   if (!current()) return;
-  document.title = "사건 대기열 - 보안관제 작업대";
+  document.title = "사건 대기열 - Security Log Workbench";
   const { overview } = shared, offset = Number(params.get("offset") || 0), state = params.get("state") || "";
   const link = (changes) => { const next = new URLSearchParams(params); for (const [k, v] of Object.entries({ offset: "", ...changes })) v ? next.set(k, v) : next.delete(k); return `#/queue${next.size ? `?${next}` : ""}`; };
   const go = (changes) => { location.hash = link(changes); };

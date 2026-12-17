@@ -100,13 +100,20 @@ try {
   ok('기간을 단추와 끌기로 바꾸면 그래프와 사건 목록이 함께 바뀐다');
   await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.strip dd', {hasText: /^332$/}).waitFor(); await page.waitForTimeout(500);
   const thing = page.locator('.thing[data-id="asset:vpn"]'), place = () => thing.getAttribute('transform'), was = await place();
-  const spot = await thing.locator('.plate').boundingBox();
+  const spot = await thing.locator('.ring.outer').boundingBox();
   await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2); await page.mouse.down(); await page.mouse.move(spot.x + 90, spot.y + 50, {steps: 5}); await page.mouse.up();
   assert.notEqual(await place(), was);
   await page.getByRole('button', {name: '화면 맞춤'}).click(); assert.equal(await place(), was);
   const view = () => page.locator('.hologram > g').getAttribute('transform'), zoom = await view();
   await page.mouse.move(700, 450); await page.mouse.wheel(0, -300); await page.waitForTimeout(300); assert.notEqual(await view(), zoom);
   ok('자산 끌기, 확대, 화면 맞춤이 동작한다');
+
+  // The title bar moves between screens for real, and the filters belong to the overview only.
+  await page.goto('about:blank'); await page.goto(`${base}/soc/#/`); await page.locator('.analysis pre').waitFor();
+  await page.locator('#menu').getByText('원본 로그').click(); await page.locator('#log-run').waitFor(); assert.equal(await page.locator('#tools > *').count(), 0);
+  await page.locator('#back').click(); await page.locator('#common-server').waitFor(); await page.locator('.analysis pre').waitFor();
+  await page.locator('#forward').click(); await page.locator('#log-run').waitFor();
+  ok('상단바의 이전, 다음 단추와 메뉴가 실제 화면 이동으로 동작한다');
 
   // 1. One incident holds thousands of alerts.
   await page.goto(`${base}/soc/#/queue`);

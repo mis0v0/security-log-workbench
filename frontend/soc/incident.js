@@ -19,7 +19,7 @@ export async function showIncident(number, current) {
   if (!current()) return;
   const keep = view.number === number ? view : {};
   view = { number, tab: "graph", filter: null, list: null, alert: null, open: null, draft: null, more: false, review: null, error: "", graph: null, ...keep, detail, catalog };
-  document.title = `사건 #${number} - 보안관제 작업대`;
+  document.title = `사건 #${number} - Security Log Workbench`;
   if (!view.holo) buildTools();
   draw(); refreshGraph();
   if (!view.list) await choose(firstActivity(), false);

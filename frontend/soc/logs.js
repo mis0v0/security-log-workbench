@@ -78,7 +78,7 @@ export class LogExplorer {
 export async function showLogs(params, current) {
   const { catalog } = await api("raw");
   if (!current()) return;
-  document.title = "원본 로그 - 보안관제 작업대";
+  document.title = "원본 로그 - Security Log Workbench";
   const servers = [...new Set([...shared.overview.servers.map((s) => s.ip), ...Object.keys(catalog?.collected || {}).filter((ip) => shared.overview.servers.some((s) => s.ip === ip))])];
   const first = shared.overview.period, server = servers.includes(params.get("server")) ? params.get("server") : catalog?.held[0]?.server || servers[0];
   const explorer = new LogExplorer({ catalog, servers, start: { server, log: params.get("log") || "", text: params.get("q") || "",
