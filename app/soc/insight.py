@@ -123,15 +123,16 @@ def relations(fact, assets):
     return found
 
 
-def _selected(path, db, incident, begin, end):
+def _selected(path, db, incident, begin, end, server=None):
     chosen = facts(path)
     if incident is not None:
         numbers = {m["id"] for m in store._members(db, store._incident(db, incident)["id"])}
         chosen = [f for f in chosen if f["incident"] in numbers]
-    return [f for f in chosen if (begin is None or f["ts"] >= begin) and (end is None or f["ts"] <= end)]
+    return [f for f in chosen if (begin is None or f["ts"] >= begin) and (end is None or f["ts"] <= end)
+            and (server is None or f["server"] == server)]
 
 
-def graph(path, db, *, incident=None, begin=None, end=None):
+def graph(path, db, *, incident=None, begin=None, end=None, server=None):
     assets, leads = _assets(db), _leads(db)
     nodes, edges = {}, {}
 
@@ -152,7 +153,7 @@ def graph(path, db, *, incident=None, begin=None, end=None):
                 nodes[key].update(label="공인 IP", kind="cloud", zone="external", role="인터넷 주소 묶음", members=set())
         return nodes[key]
 
-    chosen = _selected(path, db, incident, begin, end)
+    chosen = _selected(path, db, incident, begin, end, server)
     for fact in chosen:
         # A sensor only watched the packet; the alert is counted on the watching server.
         here = node(_place(fact["server"], assets))
@@ -206,11 +207,11 @@ def _sample(chosen, db, limit=8):
             "incidents": [{"id": i, "n": n} for i, n in incidents.most_common(8)], "incident_count": len(incidents)}
 
 
-def edge_evidence(path, db, kind, a, b, *, incident=None, begin=None, end=None):
+def edge_evidence(path, db, kind, a, b, *, incident=None, begin=None, end=None, server=None):
     assets = _assets(db)
     low, high = sorted((a, b))
     chosen, forward = [], 0
-    for f in _selected(path, db, incident, begin, end):
+    for f in _selected(path, db, incident, begin, end, server):
         for k, x, y in relations(f, assets):
             if k == kind and sorted((x, y)) == [low, high]:
                 chosen.append(f)
@@ -219,10 +220,10 @@ def edge_evidence(path, db, kind, a, b, *, incident=None, begin=None, end=None):
     return {**_sample(chosen, db), "a_to_b": forward, "b_to_a": len(chosen) - forward}
 
 
-def node_evidence(path, db, key, *, incident=None, begin=None, end=None):
+def node_evidence(path, db, key, *, incident=None, begin=None, end=None, server=None):
     assets = _assets(db)
     chosen, public, seen = [], Counter(), set()
-    for f in _selected(path, db, incident, begin, end):
+    for f in _selected(path, db, incident, begin, end, server):
         touched = {_place(f["server"], assets)} | {k for _, x, y in relations(f, assets) for k in (x, y)}
         if key in touched:
             chosen.append(f)
@@ -302,15 +303,18 @@ def reasons(path, db):
 
 # --- overview -------------------------------------------------------------
 
-def series(path, db, width=3600):
+def series(path, db, width=3600, server=None):
+    """Counts over the whole recording, so a chosen time range keeps its surroundings."""
     chosen = facts(path)
     start = chosen[0]["ts"] // width * width
     count = int((chosen[-1]["ts"] - start) // width) + 1
     low, high = [0] * count, [0] * count
     for f in chosen:
+        if server is not None and f["server"] != server:
+            continue
         (high if f["level"] >= HIGH_LEVEL else low)[int((f["ts"] - start) // width)] += 1
     opened = [0] * count
-    for (begin,) in db.execute("SELECT begin FROM incident"):
+    for (begin,) in db.execute("SELECT begin FROM incident WHERE ? IS NULL OR server = ?", (server, server)):
         opened[int((begin - start) // width)] += 1
     return {"start": start, "width": width, "low": low, "high": high, "incidents": opened}
 

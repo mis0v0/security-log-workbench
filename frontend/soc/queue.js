@@ -2,7 +2,7 @@ import { $, h, fill, num, full, span, duration, toInput, fromInput, fromEnd, TIM
 import { spark } from "./charts.js";
 
 const PAGE = 50;
-const SHORT = { privilege: "권한·계정 변경", high: "등급 7 이상", spread: "서버 여러 대", new_rule: "처음 나온 탐지" };
+export const SHORT = { privilege: "권한·계정 변경", high: "등급 7 이상", spread: "여러 서버", new_rule: "첫 탐지" };
 
 export async function showQueue(params, current) {
   const data = await api(`incidents?${params}`);

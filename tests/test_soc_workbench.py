@@ -382,6 +382,28 @@ def test_a_detection_is_new_only_after_the_learning_period(workbench):
     assert new == ["late"]
 
 
+def test_one_filter_gives_one_answer_on_every_panel(workbench):
+    """Totals, graph, evidence and the linked list must describe the same alerts."""
+    _, _, client = workbench(alert(0, srcip=VPN), alert(1, srcip=VPN, level=7), alert(9_000), alert(5, server=MAIL, srcip=VPN),
+                             alert(30_000, server=MAIL))
+    get = lambda path, **q: client.get(f"/api/soc/{path}", params=q).json()
+    everything = get("situation")
+    assert (everything["incidents"], everything["alerts"]["analyzed"], everything["levels"]) == (4, 5, {"5": 4, "7": 1, "10": 0})
+    for q in ({"server": WEB}, {"server": MAIL}, {"server": WEB, "begin": DAY, "end": DAY + 60}, {"begin": DAY + 20_000}, {"server": "10.9.9.9"}):
+        found = get("situation", **q)
+        assert found["incidents"] == sum(found["states"].values()) == get("incidents", **q)["total"]
+        assert found["alerts"]["analyzed"] == get("graph", **q)["alerts"]
+        for key, n in found["reasons"].items():
+            assert n == get("incidents", reason=key, **q)["total"]
+        for level, n in found["levels"].items():
+            assert n == get("incidents", level=level, **q)["total"]
+    assert get("graph/node", key="asset:vpn", server=WEB)["total"] == 2 and get("graph/node", key="asset:vpn")["total"] == 3
+    assert get("graph/edge", kind="record", a="asset:mail", b="asset:vpn", server=WEB)["total"] == 0
+    series = get("situation", server=MAIL, begin=DAY + 20_000)["series"]
+    assert sum(series["low"]) + sum(series["high"]) == 2  # the chart keeps the hours around a chosen range
+    assert sum(series["incidents"]) == 2
+
+
 def test_coverage_separates_no_alerts_from_no_logs(workbench, raw):
     _, db, client = workbench(alert(0), alert(0, server=MAIL))
     def cells(name):

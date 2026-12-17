@@ -28,7 +28,7 @@ export function bars(histogram, begin, keys) {
 
 // The overview timeline. Dragging selects a time range for everything above it.
 export function timeline(series, { onRange }) {
-  const end = series.start + series.width * series.low.length, totals = series.low.map((v, i) => v + series.high[i]);
+  const end = series.start + series.width * series.low.length; let totals = series.low.map((v, i) => v + series.high[i]);
   const root = h("div", { cls: "timeline" }), svg = d3.select(root).append("svg").attr("role", "img").attr("aria-label", "시간대별 경보 수. 날짜 단추로도 범위를 고를 수 있습니다.");
   const readout = h("p", { cls: "readout small" }), x = d3.scaleLinear().domain([series.start, end]);
   const y = d3.scaleSqrt().domain([0, Math.max(...totals)]);
@@ -38,10 +38,10 @@ export function timeline(series, { onRange }) {
     g.append("stop").attr("offset", "0").attr("stop-color", a); g.append("stop").attr("offset", "1").attr("stop-color", b).attr("stop-opacity", .55);
   }
   const plot = svg.append("g"), axis = svg.append("g").attr("class", "axis"), brushLayer = svg.append("g").attr("class", "brush");
-  let width = 0, range = null, brush;
-  const HEIGHT = 92, BASE = 72;
+  let width = 0, HEIGHT = 92, BASE = 72, range = null, brush;
   function draw() {
-    svg.attr("viewBox", `0 0 ${width} ${HEIGHT}`).attr("height", HEIGHT);
+    BASE = HEIGHT - 20;
+    svg.attr("viewBox", `0 0 ${width} ${HEIGHT}`);
     x.range([0, width]); y.range([0, BASE - 8]);
     const step = width / totals.length;
     const data = totals.flatMap((t, i) => {
@@ -52,7 +52,7 @@ export function timeline(series, { onRange }) {
       .attr("y", (b) => b.y).attr("height", (b) => b.height).attr("rx", Math.min(step / 3, 2.5));
     const days = d3.range(Math.ceil(series.start / 86400) * 86400, end, 86400), ticks = days[0] === series.start ? days : [series.start, ...days];
     axis.selectAll("line").data(ticks).join("line").attr("x1", (t) => x(t) + .5).attr("x2", (t) => x(t) + .5).attr("y1", 0).attr("y2", HEIGHT);
-    axis.selectAll("text").data(ticks).join("text").attr("x", (t) => x(t) + 6).attr("y", HEIGHT - 5).text((t) => `${day(t)} ${time(t).slice(0, 5)}`);
+    axis.selectAll("text").data(ticks).join("text").attr("x", (t) => x(t) + 6).attr("y", HEIGHT - 5).text((t) => (width < 520 ? day(t) : `${day(t)} ${time(t).slice(0, 5)}`));
     brush = d3.brushX().extent([[0, 0], [width, BASE]]).on("end", (event) => {
       if (!event.sourceEvent) return;
       if (!event.selection) return set(null, true);
@@ -70,20 +70,25 @@ export function timeline(series, { onRange }) {
   svg.on("pointermove", (event) => {
     const i = Math.floor((x.invert(d3.pointer(event, svg.node())[0]) - series.start) / series.width);
     if (i < 0 || i >= totals.length) return;
-    readout.textContent = `${full(series.start + i * series.width)}부터 ${duration(series.width)}: 경보 ${num(totals[i])}건, 등급 7 이상 ${num(series.high[i])}건, 새로 시작한 사건 ${num(series.incidents[i])}개`;
-  }).on("pointerleave", () => { readout.textContent = ""; });
-  new ResizeObserver(() => { const w = root.clientWidth; if (w && Math.abs(w - width) > 1) { width = w; draw(); } }).observe(root);
-  return { root, readout, set };
+    readout.textContent = `${full(series.start + i * series.width).slice(0, 11)}부터 ${duration(series.width)}: 경보 ${num(totals[i])}, 등급 7 이상 ${num(series.high[i])}, 새 사건 ${num(series.incidents[i])}`;
+  }).on("pointerleave", () => { readout.textContent = hint; });
+  const hint = "끌어서 기간 선택. 막대 높이는 제곱근 눈금"; readout.textContent = hint;
+  new ResizeObserver(() => { const w = root.clientWidth, t = root.clientHeight; if (w && t > 30 && (Math.abs(w - width) > 1 || Math.abs(t - HEIGHT) > 1)) { width = w; HEIGHT = t; draw(); } }).observe(root);
+  // Another server changes the bars; the chosen range stays.
+  function update(next) { series = next; totals = series.low.map((v, i) => v + series.high[i]); y.domain([0, Math.max(...totals, 1)]); if (width) draw(); }
+  return { root, readout, set, update };
 }
 
 export function dayButtons(series, chart) {
   const end = series.start + series.width * series.low.length, days = [];
   for (let t = Math.floor(series.start / 86400) * 86400; t < end; t += 86400) days.push(t);
-  const buttons = [["전체 기간", null], ...days.map((t) => [day(t), [Math.max(t, series.start), Math.min(t + 86400, end)]])].map(([text, range]) =>
+  const buttons = [["전체", null], ...days.map((t) => [day(t), [Math.max(t, series.start), Math.min(t + 86400, end)]])].map(([text, range]) =>
     h("button", { type: "button", cls: "chip", "aria-pressed": String(!range), onclick: () => chart.set(range, true) }, text));
+  const custom = h("span", { cls: "chip custom", hidden: true });
   chart.root.addEventListener("range", (event) => buttons.forEach((b, i) => {
     const t = i ? days[i - 1] : null, r = event.detail;
     b.setAttribute("aria-pressed", String(i ? Boolean(r) && r[0] === Math.max(t, series.start) && r[1] === Math.min(t + 86400, end) : !r));
+    const r0 = event.detail; custom.hidden = !r0 || buttons.some((x) => x.getAttribute("aria-pressed") === "true"); custom.textContent = r0 ? `${full(r0[0]).slice(0, 11)} – ${full(r0[1]).slice(0, 11)}` : "";
   }));
-  return h("div", { cls: "row", role: "group", "aria-label": "기간" }, buttons);
+  return h("div", { cls: "row", role: "group", "aria-label": "기간" }, buttons, custom);
 }

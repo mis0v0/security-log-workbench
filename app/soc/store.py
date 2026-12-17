@@ -225,6 +225,14 @@ def overview(db):
                                  "LEFT JOIN asset a ON a.ip = i.server ORDER BY a.name IS NULL, a.name, i.server")}
 
 
+def alert_counts(db, *, server=None, begin=None, end=None):
+    """Raw records and estimated copies inside the chosen range."""
+    raw, copies = db.execute(
+        "SELECT count(*), count(copy_of) FROM alert WHERE (?1 IS NULL OR server = ?1) "
+        "AND (?2 IS NULL OR ts >= ?2) AND (?3 IS NULL OR ts <= ?3)", (server, begin, end)).fetchone()
+    return {"raw": raw, "copies": copies, "analyzed": raw - copies}
+
+
 _SORTS = {"priority": "i.begin", "level": "i.max_level DESC, coalesce(i.copy_max_level, 0) DESC, i.begin",
           "time": "i.begin", "recent": "i.begin DESC", "alerts": "i.alerts DESC, i.begin"}
 

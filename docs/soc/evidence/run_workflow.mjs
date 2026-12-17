@@ -47,41 +47,66 @@ try {
     assert.deepEqual(found.map((v) => [v.id, v.nodes[0].target, v.nodes[0].failureSummary]), [], name);
   };
 
+  const settled = async () => { await page.locator('.columns:not([aria-busy]) .analysis pre').waitFor(); await page.waitForTimeout(700); };
   const get = async (path) => (await fetch(`${base}/api/soc/${path}`)).json();
 
   // Overview: every number on the screen equals the store, and the graph leads to evidence.
   await page.goto(`${base}/soc/`);
-  await page.locator('.thing').first().waitFor(); await page.locator('.first li').first().waitFor();
+  await page.locator('.thing').first().waitFor(); await page.locator('.first li').first().waitFor(); await page.locator('.analysis pre').waitFor();
   await shot('0-overview'); await axe('overview');
   const all = await get('graph'), overview = await get('overview');
   assert.equal(all.alerts, overview.analyzed);
   assert.equal(all.nodes.reduce((n, x) => n + x.alerts, 0), overview.analyzed);
   const {series} = await get('situation');
   assert.equal([...series.low, ...series.high].reduce((a, b) => a + b), overview.analyzed);
-  assert.equal(await page.locator('.counts b').first().textContent(), String(overview.states.new));
+  assert.equal(await page.locator('.states b').first().textContent(), String(overview.states.new));
+  assert.deepEqual(await page.locator('.strip dd').allTextContents(), [overview.states.new, overview.raw, overview.copies].map((n) => n.toLocaleString('ko-KR')));
   ok(`현황의 경보 합계 ${overview.analyzed}건이 서버별 합계, 시간대별 합계와 같다`);
   await page.locator('.thing[data-id="ip:192.168.230.122"]').click();
-  await page.locator('.side', {hasText: '자산 목록에 없는 내부 대역'}).waitFor(); await shot('0-node');
+  await page.locator('.analysis', {hasText: '자산 목록에 없는 내부 대역'}).waitFor(); await settled(); await shot('0-node');
   await page.locator('.relations button', {hasText: 'webserver'}).first().click();
-  await page.locator('.side', {hasText: '24건에서 192.168.230.122'}).waitFor(); await shot('0-edge');
+  await page.locator('.analysis', {hasText: '24건에서 192.168.230.122'}).waitFor(); await shot('0-edge');
   ok('자산을 누르면 관련 탐지와 관계가, 관계를 누르면 근거가 나온다');
-  await page.keyboard.press('Escape');
+  // An incident, its recorded alert and the raw line change together.
+  await page.locator('.first button', {hasText: '#269'}).click();
+  await page.locator('.analysis h2', {hasText: '사건 #269 webserver'}).waitFor();
+  const pick = page.locator('.picks button').nth(1); await pick.click(); assert.equal(await pick.getAttribute('aria-pressed'), 'true');
+  const line = await page.locator('.analysis pre').textContent(); assert(line.length > 20);
+  await page.locator('.assets button', {hasText: 'webserver'}).click(); await page.locator('.analysis h2', {hasText: /^webserver$/}).waitFor();
+  assert.match(page.url(), /pick=node/); await page.reload(); await page.locator('.analysis h2', {hasText: /^webserver$/}).waitFor();
+  ok('사건, 자산, 탐지를 고르면 상세 분석과 원문이 함께 바뀌고 새로 고쳐도 남는다');
+  // The common filter: totals, graph, list and queue link all follow it.
+  await page.locator('#common-server').selectOption('10.143.2.4');
+  const one = await get('situation?server=10.143.2.4'), same = await get('incidents?server=10.143.2.4');
+  assert.equal(one.incidents, same.total); assert.equal((await get('graph?server=10.143.2.4')).alerts, one.alerts.analyzed);
+  await page.locator('.strip dd', {hasText: new RegExp(`^${one.incidents}$`)}).first().waitFor();
+  await page.locator('.foot-row a', {hasText: `${one.incidents}개`}).waitFor(); await settled(); await shot('0-server');
+  await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.strip dd', {hasText: /^332$/}).waitFor();
+  ok(`서버를 고르면 사건 ${one.incidents}개로 수치, 그래프, 목록이 같이 바뀌고 초기화된다`);
+  // Enlarge, then change the share between graph and details.
+  await page.getByRole('button', {name: '크게 보기'}).click(); await page.waitForTimeout(300); await shot('0-large'); await page.keyboard.press('Escape');
+  const tall = async () => (await page.locator('.stage').boundingBox()).height, height = await tall();
+  await page.locator('.splitter').press('ArrowUp'); await page.locator('.splitter').press('ArrowUp'); assert(await tall() < height);
+  await page.locator('.splitter').dblclick(); await page.waitForTimeout(300); assert.equal(await tall(), height);
+  ok('그래프를 크게 보고 되돌리며, 그래프와 상세 분석의 높이를 바꿀 수 있다');
+  if (await page.locator('.thing.chosen').count()) await page.keyboard.press('Escape');
   await page.getByRole('button', {name: '01-22', exact: true}).click();
   const second = await get(`graph?begin=${Date.UTC(2022, 0, 22) / 1000}&end=${Date.UTC(2022, 0, 23) / 1000 - 0.001}`);
-  await page.locator('.headline', {hasText: `경보 ${second.alerts.toLocaleString('ko-KR')}건`}).waitFor();
+  await page.locator('.left .big', {hasText: second.alerts.toLocaleString('ko-KR')}).waitFor();
   const box = await page.locator('.timeline svg').boundingBox();
   await page.mouse.move(box.x + box.width * .76, box.y + 30); await page.mouse.down();
   await page.mouse.move(box.x + box.width * .80, box.y + 30, {steps: 6}); await page.mouse.up();
-  await page.locator('.headline', {hasText: '01-24'}).waitFor(); await shot('0-range');
+  await page.locator('.custom', {hasText: '01-24'}).waitFor(); await settled(); await shot('0-range');
   ok('기간을 단추와 끌기로 바꾸면 그래프와 사건 목록이 함께 바뀐다');
+  await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.strip dd', {hasText: /^332$/}).waitFor(); await page.waitForTimeout(500);
   const thing = page.locator('.thing[data-id="asset:vpn"]'), place = () => thing.getAttribute('transform'), was = await place();
   const spot = await thing.locator('.ring.outer').boundingBox();
   await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2); await page.mouse.down(); await page.mouse.move(spot.x + 90, spot.y + 50, {steps: 5}); await page.mouse.up();
   assert.notEqual(await place(), was);
-  await page.getByRole('button', {name: '처음 배치'}).click(); assert.equal(await place(), was);
+  await page.getByRole('button', {name: '화면 맞춤'}).click(); assert.equal(await place(), was);
   const view = () => page.locator('.hologram > g').getAttribute('transform'), zoom = await view();
   await page.mouse.move(700, 450); await page.mouse.wheel(0, -300); await page.waitForTimeout(300); assert.notEqual(await view(), zoom);
-  ok('자산 끌기, 확대, 처음 배치가 동작한다');
+  ok('자산 끌기, 확대, 화면 맞춤이 동작한다');
 
   // 1. One incident holds thousands of alerts.
   await page.goto(`${base}/soc/#/queue`);
@@ -207,6 +232,22 @@ try {
     assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${hash} ${width}`);
     if (width === 390) await axe(`${hash} ${width}`);
   }
+  // The overview fits the window on desktop: no page scroll, nothing outside its panel.
+  for (const [width, height] of [[1440, 900], [1536, 864], [1280, 720], [1280, 660], [1920, 1080], [1180, 760]]) {
+    await page.setViewportSize({width, height}); await page.goto('about:blank'); await page.goto(`${base}/soc/#/`);
+    await page.locator('.analysis pre').waitFor(); await page.waitForTimeout(500);
+    const out = await page.evaluate(() => [...document.querySelectorAll('.bar *, .dash *')].filter((e) => {
+      if (e.closest('svg, .sr, .sheet, .scroll *') || !e.getClientRects().length || !e.closest('.glass')) return false;
+      const r = e.getBoundingClientRect(), g = e.closest('.glass').getBoundingClientRect();
+      return r.right > g.right + 1 || r.bottom > g.bottom + 1 || r.left < g.left - 1 || r.top < g.top - 1 || r.right > innerWidth || r.bottom > innerHeight;
+    }).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 20)}`));
+    assert.deepEqual(out, [], `${width}x${height}`);
+    const page_ = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
+    assert.deepEqual(page_, [width, height]);
+    const inner = await page.evaluate(() => [...document.querySelectorAll('.dash .scroll')].map((e) => { e.scrollTop = 9999; return [e.scrollWidth <= e.clientWidth + 1, Math.abs(e.scrollTop + e.clientHeight - e.scrollHeight) < 2]; }));
+    assert(inner.every(([wide, end]) => wide && end), `inner scroll ${width}x${height} ${inner}`);
+  }
+  ok('데스크톱 크기 6개에서 현황이 스크롤 없이 들어오고, 잘린 요소가 없으며, 판 안쪽 스크롤이 끝까지 간다');
   assert.deepEqual(problems, []);
   ok('브라우저 콘솔 오류와 자동 접근성 위반이 없다');
 } finally {

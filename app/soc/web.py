@@ -31,6 +31,7 @@ Revision = Annotated[int, Field(ge=0)]
 RowId = Annotated[int, Field(ge=1, lt=2**53)]
 Moment = Annotated[float, Field(ge=0, lt=1e11, allow_inf_nan=False)]
 Key = Annotated[str, Query(max_length=600)]
+Server = Annotated[str | None, Query(max_length=64)]
 
 
 class _Body(BaseModel):
@@ -152,29 +153,39 @@ def create_app(db_path, raw_path=None):
         return result
 
     @app.get("/api/soc/situation")
-    def situation():
+    def situation(server: Server = None, begin: Moment | None = None, end: Moment | None = None):
+        """Totals for one common filter. Each number equals the list it links to."""
+        chosen = {"server": server, "begin": begin, "end": end}
         with store.opened(db_path) as db:
             found = insight.reasons(db_path, db)
-            return {"series": insight.series(db_path, db), "coverage": insight.coverage(db_path, db, catalog()),
-                    "first": store.queue(db, found, limit=200)["items"][:6],
-                    "reasons": {key: sum(any(r["key"] == key for r in items) for items in found.values())
+            rows = store.queue(db, found, **chosen, limit=10**6)["items"]
+            return {"series": insight.series(db_path, db, server=server),
+                    "coverage": insight.coverage(db_path, db, catalog()),
+                    "incidents": len(rows), "alerts": store.alert_counts(db, **chosen),
+                    "states": {key: sum(i["state"] == key for i in rows)
+                               for key in ("new", "investigating", "handed_off", "closed")},
+                    "levels": {at: sum(i["max_level"] >= at for i in rows) for at in (5, 7, 10)},
+                    "reasons": {key: sum(any(r["key"] == key for r in i["reasons"]) for i in rows)
                                 for key in insight.REASONS}}
 
     @app.get("/api/soc/graph")
-    def graph(incident: RowId | None = None, begin: Moment | None = None, end: Moment | None = None):
+    def graph(incident: RowId | None = None, begin: Moment | None = None, end: Moment | None = None,
+              server: Server = None):
         with store.opened(db_path) as db:
-            return insight.graph(db_path, db, incident=incident, begin=begin, end=end)
+            return insight.graph(db_path, db, incident=incident, begin=begin, end=end, server=server)
 
     @app.get("/api/soc/graph/edge")
     def graph_edge(kind: Literal["packet", "record", "account", "switch"], a: Key, b: Key,
-                   incident: RowId | None = None, begin: Moment | None = None, end: Moment | None = None):
+                   incident: RowId | None = None, begin: Moment | None = None, end: Moment | None = None,
+                   server: Server = None):
         with store.opened(db_path) as db:
-            return insight.edge_evidence(db_path, db, kind, a, b, incident=incident, begin=begin, end=end)
+            return insight.edge_evidence(db_path, db, kind, a, b, incident=incident, begin=begin, end=end, server=server)
 
     @app.get("/api/soc/graph/node")
-    def graph_node(key: Key, incident: RowId | None = None, begin: Moment | None = None, end: Moment | None = None):
+    def graph_node(key: Key, incident: RowId | None = None, begin: Moment | None = None, end: Moment | None = None,
+                   server: Server = None):
         with store.opened(db_path) as db:
-            return insight.node_evidence(db_path, db, key, incident=incident, begin=begin, end=end)
+            return insight.node_evidence(db_path, db, key, incident=incident, begin=begin, end=end, server=server)
 
     @app.get("/api/soc/raw")
     def raw_catalog():

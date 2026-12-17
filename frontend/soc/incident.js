@@ -27,7 +27,7 @@ export async function showIncident(number, current) {
 
 function buildTools() {
   const mine = view;
-  view.holo = new Hologram({ label: "이 사건에 기록된 자산 관계", counts: false, insets: () => ({ bottom: view.box && !view.box.hidden ? view.holo.root.clientHeight * .46 : 16 }), onSelect: (s) => inspect(s) });
+  view.holo = new Hologram({ label: "이 사건에 기록된 자산 관계", counts: false, insets: () => ({ top: 12, bottom: view.box && !view.box.hidden ? view.holo.root.clientHeight * .46 : 16 }), onSelect: (s) => inspect(s) });
   view.note = h("div", { cls: "scroll", "aria-live": "polite" }); view.box = h("aside", { cls: "glass inspector", "aria-label": "고른 대상", hidden: true }, view.note);
   const servers = [...new Set([...view.detail.members.map((m) => m.server), ...shared.overview.servers.map((s) => s.ip)])];
   view.logs = new LogExplorer({ catalog: view.catalog, servers, incident: view.number, start: { begin: toInput(Math.floor(view.detail.begin) - 3600), end: toInput(Math.floor(view.detail.end) + 3600) },
@@ -77,7 +77,7 @@ async function inspect(s) {
   const path = s.type === "node" ? `graph/node?${query({ key: item.id, incident: view.number })}` : `graph/edge?${query({ kind: item.kind, a: item.a, b: item.b, incident: view.number })}`;
   const found = await api(path).catch((error) => { notice(explain(error)); return null; });
   if (!found || view !== mine) return;
-  fill(view.note, ...panel(s.type, item, found, at, view.graph, (t) => view.holo.select(t), close, view.number)); reveal();
+  fill(view.note, ...panel(s.type, item, found, at, view.graph, (t) => view.holo.select(t), close)); reveal();
 }
 
 // ---- 화면 ----
@@ -104,7 +104,7 @@ function centre(d, done) {
   const body = { graph: () => [view.holo.root, view.box, legend(["packet", "record", "account", "switch", "joined", "candidate"].filter((k) => view.graph?.edges.some((e) => e.kind === k)))],
     alerts: () => alertsTab(d, done), raw: () => h("div", { cls: "body" }, view.logs.root) }[view.tab]();
   return h("section", { onkeydown: (e) => { if (e.key === "Escape" && view.holo.selected) view.holo.select(null); }, cls: `pane glass held centre ${view.tab}`, "aria-label": "조사 자료" }, h("div", { cls: "scroll", tabindex: "0" },
-    h("div", { cls: "tabs", role: "group", "aria-label": "조사 자료" }, Object.entries(TABS).map(([key, text]) => h("button", { type: "button", id: `tab-${key}`, "aria-pressed": String(view.tab === key), onclick: () => { view.tab = key; draw(); } }, text))), body));
+    h("div", { cls: "tabs", role: "group", "aria-label": "조사 자료" }, Object.entries(TABS).map(([key, text]) => h("button", { type: "button", id: `tab-${key}`, "aria-pressed": String(view.tab === key), onclick: () => { view.tab = key; draw(); } }, text)), view.tab === "graph" && view.holo.controls), body));
 }
 
 const RAW = { held: "이 로그의 원문은 있지만 같은 내용의 줄을 찾지 못했습니다.", not_held: "이 로그의 원문이 이 컴퓨터에 없습니다.", not_collected: "공식 자료에 이 로그가 없습니다.", unknown: "원본 로그가 수집되었는지 알 수 없습니다." };
@@ -149,7 +149,7 @@ function timeline(d, done) {
     const g = groups.get(e.incident) || { id: e.incident, server: e.server, n: 0, first: e.first };
     g.n += e.n; g.first = Math.min(g.first, e.first); groups.set(e.incident, g);
   }
-  return h("section", { cls: "pane glass", "aria-labelledby": "t-time" }, h("h2", { id: "t-time" }, "타임라인"),
+  return h("section", { cls: "pane glass held", "aria-labelledby": "t-time" }, h("div", { cls: "scroll", tabindex: "0" }, h("h2", { id: "t-time" }, "타임라인"),
     bars(d.histogram, d.begin, [{ key: "low", cls: "low", text: "등급 0–6" }, { key: "high", cls: "high", text: "등급 7 이상" }]),
     h("ol", {}, rows),
     d.candidates.length > near.length && h("div", { cls: "body" }, h("button", { id: "more", onclick: () => { view.more = true; draw(); } }, `24시간 안의 연결 후보 ${d.candidates.length - near.length}개 더 보기`)),
@@ -158,7 +158,7 @@ function timeline(d, done) {
       d.elsewhere.some((e) => d.assets[e.src_ip]?.shared) && h("p", { cls: "shared" }, "공유 주소가 포함되어 있어 같은 사람이라는 근거가 되지 않습니다."),
       h("ul", {}, [...groups.values()].map((g) => h("li", { cls: "candidate" },
         h("a", { href: `#/incident/${g.id}` }, `#${g.id}`), ` ${d.assets[g.server]?.name || g.server}, ${full(g.first)}부터 경보 ${num(g.n)}건`,
-        linkTools(d, g.id, done))))));
+        linkTools(d, g.id, done)))))));
 }
 
 function member(d, m, done) {

@@ -18,7 +18,7 @@ async function route() {
   document.querySelectorAll("dialog").forEach((d) => d.close());
   if (!match) forget();
   document.body.dataset.page = match ? "incident" : page;
-  for (const a of document.querySelectorAll(".rail nav a")) a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  for (const a of document.querySelectorAll(".bar nav a")) a.dataset.page === page ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   try {
     shared.overview = await api("overview");
     if (!current()) return;

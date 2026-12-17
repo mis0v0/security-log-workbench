@@ -2,10 +2,10 @@
 // position shows only the zone in the asset list, and distance means nothing.
 import { h, num } from "./ui.js";
 
-const d3 = globalThis.d3, CELL = 136, COS = Math.sqrt(3) / 2;
+const d3 = globalThis.d3, CELL = 146, COS = Math.sqrt(3) / 2;
 const flat = (x, y, z = 0) => [(x - y) * COS, (x + y) / 2 - z];
 const points = (list) => list.map((p) => p.map((v) => v.toFixed(1)).join(",")).join(" ");
-const ZONES = { external: "외부망", dmz: "DMZ", intranet: "사내망", unlisted: "자산 목록에 없음", account: "계정" };
+const ZONES = { external: "외부망", dmz: "DMZ", intranet: "사내망", unlisted: "목록에 없음", account: "계정" };
 export const KINDS = {
   packet: "통신 패킷 관측", record: "로그에 출발지로 기록", account: "계정 기록", switch: "계정 전환", joined: "함께 조사하기로 함", candidate: "연결 후보 (추정)" };
 
@@ -35,34 +35,61 @@ const DEVICES = {
   unknown: () => [box(-17, -17, 4, 34, 34, 34, "hollow"), h("text", { cls: "question", x: 0, y: -16 }, "?")],
 };
 
-const sized = (n) => { const cols = Math.ceil(Math.sqrt(n * 1.2)); return [cols, Math.ceil(n / cols)]; };
 const RANK = ["firewall", "vpn", "server", "mail", "storage", "cloud", "unknown", "account", "workstation"];
 
-// Zones tile around a centre zone like a pinwheel, so platforms never overlap.
-function place(nodes) {
-  const zones = {}, GAP = .5;
+const MARGIN = { side: 34, top: 96, bottom: 40 }, GAP = .4;
+// Every compact grid for n devices, e.g. five fit on 3x2 or 2x3.
+function grids(n) {
+  const found = [];
+  for (let c = 1; c <= n; c++) found.push([c, Math.ceil(n / c)]);
+  const least = Math.min(...found.map(([c, r]) => c + r));
+  return found.filter(([c, r]) => c + r === least);
+}
+// Zones stand around a centre zone. Of the arrangements without overlap, take the one that
+// can be drawn largest in this space. The outside stays left of the inside on the screen.
+function place(nodes, aspect) {
+  const zones = {};
   for (const n of nodes) (zones[n.zone] ||= { id: n.zone, nodes: [] }).nodes.push(n);
-  for (const z of Object.values(zones)) {
-    [z.cols, z.rows] = sized(z.nodes.length);
-    z.nodes.sort((a, b) => RANK.indexOf(a.kind) - RANK.indexOf(b.kind) || a.label.localeCompare(b.label));
-  }
-  const order = ["dmz", "intranet", "external", "unlisted", "account"].filter((n) => zones[n]), centre = zones[order[0]];
-  if (!centre) return [];
-  const over = (a, b) => Math.max(0, (a - b) / 2);
-  const sides = {
-    external: (z) => [-(centre.cols + z.cols) / 2 - GAP, over(z.rows, centre.rows)],
-    intranet: (z) => [-over(z.cols, centre.cols), -(centre.rows + z.rows) / 2 - GAP],
-    unlisted: (z) => [over(z.cols, centre.cols), (centre.rows + z.rows) / 2 + GAP],
-    account: (z) => [(centre.cols + z.cols) / 2 + GAP, -over(z.rows, centre.rows)] };
-  for (const name of order) {
-    const z = zones[name], [gx, gy] = z === centre ? [0, 0] : sides[name](z);
-    [z.x, z.y] = flat(gx * CELL, gy * CELL);
-    z.nodes.forEach((n, i) => {
+  const order = ["dmz", "intranet", "external", "unlisted", "account"].filter((n) => zones[n]);
+  let best = null;
+  const score = (set) => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const z of set) {
+      const u = z.gx - z.gy, v = z.gx + z.gy, half = (z.cols + z.rows) / 2;
+      x0 = Math.min(x0, u - half); x1 = Math.max(x1, u + half); y0 = Math.min(y0, v - half); y1 = Math.max(y1, v + half);
+    }
+    return Math.min(aspect / ((x1 - x0) * CELL * COS + 2 * MARGIN.side), 1 / ((y1 - y0) * CELL / 2 + MARGIN.top + MARGIN.bottom));
+  };
+  const apart = (a, b) => Math.abs(a.gx - b.gx) >= (a.cols + b.cols) / 2 + GAP - .01 || Math.abs(a.gy - b.gy) >= (a.rows + b.rows) / 2 + GAP - .01;
+  const step = (index, set) => {
+    if (index === order.length) {
+      const at = Object.fromEntries(set.map((z) => [z.id, z.gx - z.gy]));
+      if (at.external > Math.min(at.dmz ?? Infinity, at.intranet ?? Infinity) - .5) return;
+      const value = score(set); if (!best || value > best.value + 1e-9) best = { value, set };
+      return;
+    }
+    if (best && set.length && score(set) <= best.value) return;
+    for (const [cols, rows] of grids(zones[order[index]].nodes.length)) {
+      const z = { id: order[index], cols, rows, gx: 0, gy: 0 };
+      if (!index) { step(1, [z]); continue; }
+      const c = set[0], dx = (c.cols + cols) / 2 + GAP, dy = (c.rows + rows) / 2 + GAP, sx = (cols - c.cols) / 2, sy = (rows - c.rows) / 2;
+      const spots = [-1, 0, 1].flatMap((t) => [[dx, t * sy], [-dx, t * sy], [t * sx, dy], [t * sx, -dy]]);
+      for (const [gx, gy] of spots) { const next = { ...z, gx, gy }; if (set.every((o) => apart(o, next))) step(index + 1, [...set, next]); }
+    }
+  };
+  step(0, []);
+  return (best?.set || []).map((z) => {
+    const list = [...zones[z.id].nodes].sort((a, b) => RANK.indexOf(a.kind) - RANK.indexOf(b.kind) || a.label.localeCompare(b.label));
+    // The envelope above a mail server would cover the name of the device right behind it.
+    const behind = (i) => i % z.cols > 0 && i >= z.cols;
+    list.forEach((n, i) => { const j = n.kind === "mail" && behind(i) ? list.findIndex((m, k) => m.kind !== "mail" && !behind(k)) : -1; if (j >= 0) [list[i], list[j]] = [list[j], list[i]]; });
+    const [x, y] = flat(z.gx * CELL, z.gy * CELL);
+    list.forEach((n, i) => {
       const [dx, dy] = flat((i % z.cols + .5 - z.cols / 2) * CELL, (Math.floor(i / z.cols) + .5 - z.rows / 2) * CELL);
-      n.x = z.x + dx; n.y = z.y + dy;
+      n.x = x + dx; n.y = y + dy;
     });
-  }
-  return Object.values(zones);
+    return { ...z, x, y };
+  });
 }
 
 export class Hologram {
@@ -77,16 +104,16 @@ export class Hologram {
       h("linearGradient", { id: `beam-${id}`, x2: 0, y2: 1 }, h("stop", { offset: 0, "stop-color": color, "stop-opacity": 0 }), h("stop", { offset: 1, "stop-color": color, "stop-opacity": .34 }))]));
     this.svg = h("svg", { cls: "hologram", role: "group", "aria-label": label }, defs, this.world);
     this.zoom = d3.zoom().scaleExtent([.25, 3]).on("zoom", (e) => {
-      this.world.setAttribute("transform", e.transform); if (e.transform.k !== this.k) { this.k = e.transform.k; this.svg.style.setProperty("--unscale", 1 / this.k); }
+      this.world.setAttribute("transform", e.transform); if (e.transform.k !== this.k) { this.k = e.transform.k; this.svg.style.setProperty("--unscale", 1 / this.k); this.svg.classList.toggle("tight", this.k < .62); }
     });
     d3.select(this.svg).call(this.zoom).on("dblclick.zoom", null).on("click", (e) => { if (e.target === this.svg || e.target.closest(".zone")) this.select(null); });
     this.pace = matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1;
     const step = (k) => d3.select(this.svg).transition().duration(220 * this.pace).call(this.zoom.scaleBy, k);
     this.controls = h("div", { cls: "zoomer", role: "group", "aria-label": "그래프 확대" },
       h("button", { type: "button", "aria-label": "확대", onclick: () => step(1.35) }, "+"), h("button", { type: "button", "aria-label": "축소", onclick: () => step(1 / 1.35) }, "−"),
-      h("button", { type: "button", onclick: () => { this.moved.clear(); this.render(); this.fit(true); } }, "처음 배치"));
-    this.root = h("div", { cls: "holo" }, this.svg, this.controls);
-    new ResizeObserver(() => { const w = this.root.clientWidth, t = this.root.clientHeight; if (w && t && (w !== this.w || t !== this.t)) { this.w = w; this.t = t; this.svg.setAttribute("viewBox", `0 0 ${w} ${t}`); this.fit(); } }).observe(this.root);
+      h("button", { type: "button", onclick: () => { this.moved.clear(); this.render(); this.fit(true); } }, "화면 맞춤"));
+    this.root = h("div", { cls: "holo" }, this.svg);
+    new ResizeObserver(() => { const w = this.root.clientWidth, t = this.root.clientHeight; if (w && t && (w !== this.w || t !== this.t)) { this.w = w; this.t = t; this.svg.setAttribute("viewBox", `0 0 ${w} ${t}`); this.arrange(); this.fit(); } }).observe(this.root);
   }
 
   setData(nodes, edges) {
@@ -98,8 +125,9 @@ export class Hologram {
   }
   find(s) { return s.type === "node" ? this.nodes.find((n) => n.id === s.key) : this.edges.find((e) => e.key === s.key); }
 
+  // An asset that is only marked because its incident is open does not fade the others.
   select(target, tell = true) {
-    this.selected = target; this.emphasise();
+    this.selected = target; this.svg.classList.toggle("marked", !tell && target?.type === "node"); this.emphasise();
     if (tell) this.onSelect(target && { type: target.type, item: this.find(target) });
   }
   // Keep what matters bright: the selection and its neighbours, or search hits.
@@ -107,8 +135,7 @@ export class Hologram {
     const s = hint || this.selected, near = new Set(), lit = new Set();
     if (s?.type === "node") { near.add(s.key); for (const e of this.edges) if (e.a === s.key || e.b === s.key) { near.add(e.a); near.add(e.b); lit.add(e.key); } }
     if (s?.type === "edge") { const e = this.find(s); if (e) { near.add(e.a); near.add(e.b); lit.add(e.key); } }
-    const text = this.search.trim().toLowerCase();
-    const hits = text && new Set(this.nodes.filter((n) => [n.label, n.role || "", ...n.ips].some((v) => v.toLowerCase().includes(text))).map((n) => n.id));
+    const hits = this.search.trim() && new Set(this.matches());
     for (const g of this.things.children) {
       const id = g.dataset.id;
       g.classList.toggle("faint", s ? !near.has(id) : Boolean(hits) && !hits.has(id));
@@ -121,10 +148,20 @@ export class Hologram {
     for (const g of this.tags.children) g.classList.toggle("shown", lit.has(g.dataset.key));
     return hits ? hits.size : null;
   }
+  matches() { const text = this.search.trim().toLowerCase(); return text ? this.nodes.filter((n) => [n.label, n.role || "", ...n.ips].some((v) => v.toLowerCase().includes(text))).map((n) => n.id) : []; }
   find_text(text) { this.search = text; return this.emphasise(); }
 
+  space() {
+    const pad = { left: 10, right: 10, top: 40, bottom: 10, ...this.insets() };
+    return { pad, w: Math.max((this.w || 900) - pad.left - pad.right, 160), t: Math.max((this.t || 500) - pad.top - pad.bottom, 120) };
+  }
+  // Rounded, so small window changes do not move devices around.
+  shapeOf() { const { w, t } = this.space(); return Math.round(Math.min(Math.max(w / t, .6), 3.4) * 4) / 4; }
+  arrange() { if (this.nodes.length && this.shapeOf() !== this.aspect) { this.moved.clear(); this.render(); } }
+
   render() {
-    const zones = place(this.nodes), at = new Map(this.nodes.map((n) => [n.id, n]));
+    this.aspect = this.shapeOf();
+    const zones = place(this.nodes, this.aspect), at = new Map(this.nodes.map((n) => [n.id, n]));
     for (const n of this.nodes) { const m = this.moved.get(n.id); if (m) [n.x, n.y] = m; }
     this.zones = zones; this.floor.replaceChildren(...zones.map((z) => this.zone(z)));
     const pairs = new Map(), focus = document.activeElement?.dataset?.id;
@@ -144,10 +181,11 @@ export class Hologram {
     const grid = [];
     for (let i = 1; i < z.cols * 2; i++) grid.push([flat(-w + i * CELL / 2 + 8, -d), flat(-w + i * CELL / 2 + 8, d)]);
     for (let i = 1; i < z.rows * 2; i++) grid.push([flat(-w, -d + i * CELL / 2 + 8), flat(w, -d + i * CELL / 2 + 8)]);
-    const [lx, ly] = shift(flat(-w + 6, d + 26));
+    // The name runs along the outer edge, where no neighbouring zone stands.
+    const right = z.x > 1, [lx, ly] = shift(right ? flat(w + 26, -d + 6) : flat(-w + 6, d + 26));
     return h("g", { cls: `zone ${z.id}` }, h("polygon", { cls: "under", points: points(ring(0, -12)) }), h("polygon", { cls: "slab", points: points(ring(0)) }),
       grid.map(([a, b]) => { const [p, q] = [shift(a), shift(b)]; return h("line", { x1: p[0], y1: p[1], x2: q[0], y2: q[1] }); }),
-      h("text", { transform: `matrix(.866 .5 0 1 ${lx} ${ly})` }, ZONES[z.id] || z.id));
+      h("text", { transform: `matrix(.866 ${right ? -.5 : .5} 0 1 ${lx} ${ly})`, "text-anchor": right ? "end" : "start" }, ZONES[z.id] || z.id));
   }
 
   shape(e) {
@@ -200,10 +238,9 @@ export class Hologram {
 
   fit(smooth = false) {
     if (!this.w || !this.nodes.length) return;
-    const pad = { left: 16, right: 16, top: 52, bottom: 16, ...this.insets() }, xs = this.nodes.map((n) => n.x), ys = this.nodes.map((n) => n.y);
+    const { pad, w, t } = this.space(), xs = this.nodes.map((n) => n.x), ys = this.nodes.map((n) => n.y);
     for (const z of this.zones) for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, y] = flat(a * z.cols * CELL / 2, b * z.rows * CELL / 2); xs.push(z.x + x); ys.push(z.y + y); }
-    const x0 = Math.min(...xs) - 24, x1 = Math.max(...xs) + 24, y0 = Math.min(...this.nodes.map((n) => n.y - 92), ...ys), y1 = Math.max(...ys) + 26;
-    const w = Math.max(this.w - pad.left - pad.right, 200), t = Math.max(this.t - pad.top - pad.bottom, 160);
+    const x0 = Math.min(...xs) - MARGIN.side, x1 = Math.max(...xs) + MARGIN.side, y0 = Math.min(...this.nodes.map((n) => n.y - MARGIN.top), ...ys), y1 = Math.max(...ys) + MARGIN.bottom;
     const k = Math.min(w / (x1 - x0), t / (y1 - y0), 1.25);
     const to = d3.zoomIdentity.translate(pad.left + w / 2 - k * (x0 + x1) / 2, pad.top + t / 2 - k * (y0 + y1) / 2).scale(k);
     (smooth ? d3.select(this.svg).transition().duration(420 * this.pace) : d3.select(this.svg)).call(this.zoom.transform, to);
