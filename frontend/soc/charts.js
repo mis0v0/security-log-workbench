@@ -33,9 +33,9 @@ export function timeline(series, { onRange }) {
   const readout = h("p", { cls: "readout small" }), x = d3.scaleLinear().domain([series.start, end]);
   const y = d3.scaleSqrt().domain([0, Math.max(...totals)]);
   const defs = svg.append("defs");
-  for (const [id, a, b] of [["fill-low", "#6bf0f5", "#2f6fd6"], ["fill-high", "#ffb29c", "#f0607a"]]) {
+  for (const [id, a, b] of [["fill-low", "#a3c7d3", "#7ba3b2"], ["fill-high", "#ff4d64", "#ff4d64"]]) {
     const g = defs.append("linearGradient").attr("id", id).attr("x2", 0).attr("y2", 1);
-    g.append("stop").attr("offset", "0").attr("stop-color", a); g.append("stop").attr("offset", "1").attr("stop-color", b).attr("stop-opacity", .55);
+    g.append("stop").attr("offset", "0").attr("stop-color", a); g.append("stop").attr("offset", "1").attr("stop-color", b);
   }
   const plot = svg.append("g"), axis = svg.append("g").attr("class", "axis"), brushLayer = svg.append("g").attr("class", "brush");
   let width = 0, HEIGHT = 92, BASE = 72, range = null, brush;
@@ -50,6 +50,9 @@ export function timeline(series, { onRange }) {
     }).filter((b) => b.height);
     plot.selectAll("rect").data(data).join("rect").attr("class", (b) => b.cls).attr("x", (b) => b.i * step + 1).attr("width", Math.max(step - 2, 1))
       .attr("y", (b) => b.y).attr("height", (b) => b.height).attr("rx", Math.min(step / 3, 2.5));
+    // A few high alerts inside a tall bar are a sliver, so the hour is marked as well.
+    plot.selectAll("path").data(series.high.flatMap((n, i) => (n ? [i] : []))).join("path").attr("class", "flag").attr("d", "M0-4 4 0 0 4-4 0Z")
+      .attr("transform", (i) => `translate(${(i + .5) * step} ${Math.max(BASE - y(totals[i]) - 7, 5)})`);
     const days = d3.range(Math.ceil(series.start / 86400) * 86400, end, 86400), ticks = days[0] === series.start ? days : [series.start, ...days];
     axis.selectAll("line").data(ticks).join("line").attr("x1", (t) => x(t) + .5).attr("x2", (t) => x(t) + .5).attr("y1", 0).attr("y2", HEIGHT);
     axis.selectAll("text").data(ticks).join("text").attr("x", (t) => x(t) + 6).attr("y", HEIGHT - 5).text((t) => (width < 520 ? day(t) : `${day(t)} ${time(t).slice(0, 5)}`));

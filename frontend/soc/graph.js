@@ -99,9 +99,8 @@ export class Hologram {
     this.moved = new Map(); this.selected = null; this.nodes = []; this.edges = []; this.k = 1; this.search = "";
     this.world = h("g", {}); this.floor = h("g", {}); this.lines = h("g", {}); this.things = h("g", {}); this.tags = h("g", { cls: "tags-layer" });
     this.world.append(this.floor, this.lines, this.things, this.tags);
-    const defs = h("defs", {}, [["cy", "#62f3f5"], ["vi", "#b08bff"], ["gr", "#b9c9de"], ["co", "#ff8a8a"]].flatMap(([id, color]) => [
-      h("radialGradient", { id: `halo-${id}` }, h("stop", { offset: 0, "stop-color": color, "stop-opacity": .55 }), h("stop", { offset: .45, "stop-color": color, "stop-opacity": .16 }), h("stop", { offset: 1, "stop-color": color, "stop-opacity": 0 })),
-      h("linearGradient", { id: `beam-${id}`, x2: 0, y2: 1 }, h("stop", { offset: 0, "stop-color": color, "stop-opacity": 0 }), h("stop", { offset: 1, "stop-color": color, "stop-opacity": .34 }))]));
+    // The only glow in the drawing: under the selected device.
+    const defs = h("defs", {}, h("radialGradient", { id: "halo" }, [[0, .42], [.5, .14], [1, 0]].map(([offset, opacity]) => h("stop", { offset, "stop-color": "#38d9f5", "stop-opacity": opacity }))));
     this.svg = h("svg", { cls: "hologram", role: "group", "aria-label": label }, defs, this.world);
     this.zoom = d3.zoom().scaleExtent([.25, 3]).on("zoom", (e) => {
       this.world.setAttribute("transform", e.transform); if (e.transform.k !== this.k) { this.k = e.transform.k; this.svg.style.setProperty("--unscale", 1 / this.k); this.svg.classList.toggle("tight", this.k < .62); }
@@ -206,7 +205,7 @@ export class Hologram {
       g.append(h("path", { cls: "chevron", d: "M-5-5 4 0-5 5", transform: `translate(${x} ${y}) rotate(${turn})` }));
     }
     const text = e.n ? `${num(e.n)}건` : KINDS[e.kind];
-    const [tx, ty] = t(.5 - e.lane * .16), tag = h("g", { transform: `translate(${tx} ${ty})`, cls: `edge ${e.kind}` }, h("g", { cls: "tag" }, h("rect", { x: -(text.length * 4.6 + 9), y: -11, width: text.length * 9.2 + 18, height: 22, rx: 11 }), h("text", { y: 4.5 }, text)));
+    const [tx, ty] = t(.5 - e.lane * .16), tag = h("g", { transform: `translate(${tx} ${ty})`, cls: `edge ${e.kind}` }, h("g", { cls: "tag" }, h("rect", { x: -(text.length * 4.6 + 9), y: -11, width: text.length * 9.2 + 18, height: 22, rx: 5 }), h("text", { y: 4.5 }, text)));
     tag.dataset.key = e.key;
     [...this.tags.children].find((x) => x.dataset.key === e.key)?.remove(); this.tags.append(tag);
     g.addEventListener("pointerenter", () => tag.classList.add("hover")); g.addEventListener("pointerleave", () => tag.classList.remove("hover"));
@@ -218,12 +217,10 @@ export class Hologram {
     const wide = Math.max(n.label.length * 7.4 + 14, 60), count = n.alerts ? `경보 ${num(n.alerts)}` : this.counts ? n.incidents ? `사건 ${num(n.incidents)}` : "기록 없음" : "";
     const g = h("g", { cls: `thing ${tone} ${n.listed || n.kind === "cloud" ? "" : "unlisted"} ${n.incidents ? "" : "silent"}`, tabindex: 0, role: "button",
       "aria-label": `${n.label} ${count}, ${n.role || ""}${n.high ? `, 등급 7 이상 ${n.high}건` : ""}`, transform: `translate(${n.x} ${n.y})` },
-      h("ellipse", { cls: "halo", rx: 74, ry: 43, fill: `url(#halo-${tone})` }),
-      h("path", { cls: "beam", d: "M-38 0-30-84H30L38 0Z", fill: `url(#beam-${tone})` }),
-      h("ellipse", { cls: "ring outer", rx: 42, ry: 24 }), h("ellipse", { cls: "ring", rx: 34, ry: 19.500 }), h("ellipse", { cls: "scan", rx: 42, ry: 24 }),
+      h("ellipse", { cls: "halo", rx: 78, ry: 45, fill: "url(#halo)" }), h("path", { cls: "plate", d: "M0-25 43 0 0 25-43 0Z" }),
       h("g", { cls: "device", "aria-hidden": "true" }, (DEVICES[n.kind] || DEVICES.server)()),
       n.high > 0 && h("g", { cls: "alarm", transform: "translate(30 -70)" }, h("path", { d: "M0-12 12 0 0 12-12 0Z" }), h("path", { cls: "bang", d: "M0-5V1M0 4.500V5" })),
-      h("g", { transform: "translate(0 33)" }, h("g", { cls: "name" }, h("rect", { x: -wide / 2, y: -10, width: wide, height: count ? 33 : 20, rx: 8 }), h("text", { y: 4 }, n.label), " ", count && h("text", { cls: "sub", y: 18 }, count))));
+      h("g", { transform: "translate(0 33)" }, h("g", { cls: "name" }, h("rect", { x: -wide / 2, y: -10, width: wide, height: count ? 33 : 20, rx: 5 }), h("text", { y: 4 }, n.label), " ", count && h("text", { cls: "sub", y: 18 }, count))));
     g.dataset.id = n.id;
     const pick = () => this.select({ type: "node", key: n.id });
     g.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } });

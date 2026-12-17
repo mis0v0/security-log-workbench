@@ -100,7 +100,7 @@ try {
   ok('기간을 단추와 끌기로 바꾸면 그래프와 사건 목록이 함께 바뀐다');
   await page.getByRole('button', {name: '초기화'}).click(); await page.locator('.strip dd', {hasText: /^332$/}).waitFor(); await page.waitForTimeout(500);
   const thing = page.locator('.thing[data-id="asset:vpn"]'), place = () => thing.getAttribute('transform'), was = await place();
-  const spot = await thing.locator('.ring.outer').boundingBox();
+  const spot = await thing.locator('.plate').boundingBox();
   await page.mouse.move(spot.x + spot.width / 2, spot.y + spot.height / 2); await page.mouse.down(); await page.mouse.move(spot.x + 90, spot.y + 50, {steps: 5}); await page.mouse.up();
   assert.notEqual(await place(), was);
   await page.getByRole('button', {name: '화면 맞춤'}).click(); assert.equal(await place(), was);

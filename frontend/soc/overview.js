@@ -171,7 +171,7 @@ export async function showOverview(params, current) {
   const middle = h("div", { cls: "column centre-column" }, strip, stage, splitter(() => middle), detail);
   const columns = h("div", { cls: "columns" },
     h("div", { cls: "column left" },
-      h("section", { cls: "glass panel", "aria-label": "시간대별 경보" }, head("시간대별 경보", h("span", { cls: "small soft" }, h("span", { cls: "key low" }, "0–6"), " ", h("span", { cls: "key high" }, "등급 7 이상"))), h("p", {}, total, h("span", { cls: "small soft" }, " 분석 대상 (원본에서 사본 제외)")), chart.root, chart.readout),
+      h("section", { cls: "glass panel", "aria-label": "시간대별 경보" }, head("시간대별 경보", h("span", { cls: "small soft" }, h("span", { cls: "key low" }, "등급 0–6"), " ", h("span", { cls: "key high" }, "7 이상"))), h("p", {}, total, h("span", { cls: "small soft" }, " 분석 대상 (원본에서 사본 제외)")), chart.root, chart.readout),
       h("section", { cls: "glass panel", "aria-label": "사건 상태와 등급" }, head("사건 상태와 등급"), h("div", { cls: "scroll" }, states, levels)),
       h("section", { cls: "glass panel", "aria-label": "자산별 경보" }, head("자산별 경보"), assets)),
     middle,
