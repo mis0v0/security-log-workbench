@@ -101,8 +101,12 @@ def answer_problems(answer, *, has_source_ip):
 def open_item(question, answer, *, begin, end, alert_ids, regrouped=None, unlooked=()):
     """Why this question does not yet support a benign closure, or None.
 
-    regrouped is when incidents were last linked or unlinked. An answer given before
-    that was about a different set of servers, sources and times.
+    regrouped is the incident revision at the last link or unlink (-1 when only records
+    from before revisions were kept exist). An answer written at or before it, or with no
+    revision of its own, was about a different set of servers, sources and times.
+
+    The same trust levels hold for every result: a raw check counts only when this system
+    made the lookup, and Q3 and Q6 (margin > 0) are met only by such a raw check.
     """
     if answer is None or answer["result"] == "unchecked":
         why = OBSERVATIONS[answer["observation"]] if answer else "답이 없음"
@@ -111,11 +115,15 @@ def open_item(question, answer, *, begin, end, alert_ids, regrouped=None, unlook
         return "의심 근거가 있음"
     if not set(answer["alerts"]) <= alert_ids:
         return "근거 경보가 더 이상 이 사건에 없음. 다시 답해야 함"
-    if regrouped is not None and answer["at"] <= regrouped:
+    if regrouped is not None and (answer["revision"] is None or answer["revision"] <= regrouped):
         return "답한 뒤 함께 조사하는 사건이 바뀜. 다시 답해야 함"
-    if answer["result"] == "not_found" and answer["observation"] == "raw_checked" and not answer["lookups"]:
+    result = RESULTS[answer["result"]]
+    if answer["observation"] == "raw_checked" and not answer["lookups"]:
         # The span was typed by the analyst, so the system cannot check that it covers the incident.
-        return "찾지 못함 (분석가의 원본 확인 기록). 시스템 조회 기록이 없어 정상 확인의 근거가 되지 않음"
+        return f"{result} (분석가의 원본 확인 기록). 시스템 조회 기록이 없어 정상 확인의 근거가 되지 않음"
+    if question.margin and answer["observation"] != "raw_checked":
+        return (f"{result} ({OBSERVATIONS[answer['observation']]}). 이 질문은 앞뒤 {question.margin // 60}분의 "
+                "원본 로그를 이 시스템으로 조회해야 함")
     if unlooked:
         return "같은 시간대를 조회하지 않은 서버가 있음: " + ", ".join(unlooked) + f" (앞뒤 {question.margin // 60}분 포함)"
     if answer["observation"] == "raw_checked" and not (

@@ -48,7 +48,10 @@ def render(detail, overview, evidence):
            f"<p class='note'>{escape(overview['source']['name'])} · 공개 테스트베드 자료 · 내부 검토용(원래 IP와 계정 포함)</p>"]
     if final:
         out.append(f"<p class='lead'>판단: {escape(rules.DECISIONS[last['kind']])}</p>"
-                   f"<p class='text'>{escape(last['reason'])}</p><p class='note'>{clock(last['at'])}</p>")
+                   f"<p class='text'>{escape(last['reason'])}</p><p class='note'>{clock(last['at'])}에 그때의 기준으로 내린 판단</p>")
+        if detail["evaluation"]["blocked"].get(last["kind"]):
+            out.append("<p>지금의 기준으로는 이 판단을 다시 내릴 수 없습니다. 기록된 판단은 바뀌지 않습니다. "
+                       "'현재 기준으로 확인하지 못한 사항'을 보십시오.</p>")
         out.append("<h2>다음 할 일</h2>" + (f"<p class='text'>{escape(last['next_steps'])}</p>"
                                         if last["next_steps"] else "<p>없음</p>"))
     else:
@@ -57,8 +60,15 @@ def render(detail, overview, evidence):
     out.append("<h2>의심 근거</h2>" + (_table(("질문", "내용"), [
         (f"{q.id} {q.text}", detail["answers"][q.id]["note"]) for q in rules.QUESTIONS if q.id in suspicious])
         if suspicious else "<p>의심 근거로 답한 질문이 없습니다.</p>"))
+    if final:  # what was open when the decision was made, as recorded then
+        then = last["snapshot"].get("open_items")
+        then = [i for i in then if not i["suspicious"]] if then is not None else None
+        out.append("<h2>판단 당시 확인하지 못한 사항</h2>" + (
+            "<p>판단 당시의 확인 결과가 기록되지 않은 이전 형식의 판단입니다.</p>" if then is None else _table(
+                ("질문", "상태", "필수"), [(f"{i['question']} {i['text']}", i["why"], "예" if i["required"] else "아니오")
+                                       for i in then]) if then else "<p>없음</p>"))
     items = [i for i in detail["evaluation"]["open_items"] if not i["suspicious"]]
-    out.append("<h2>확인하지 못한 사항</h2>" + (_table(
+    out.append(f"<h2>{'현재 기준으로 ' if final else ''}확인하지 못한 사항</h2>" + (_table(
         ("질문", "상태", "필수"), [(f"{i['question']} {i['text']}", i["why"], "예" if i["required"] else "아니오")
                               for i in items]) if items else "<p>없음</p>"))
     pending = sum(c["unrelated"] is None for c in detail["candidates"])

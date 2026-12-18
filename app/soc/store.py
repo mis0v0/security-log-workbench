@@ -14,7 +14,7 @@ import time
 
 from app.soc import rules
 
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3
 LINK_WINDOW = 24 * 3600
 NEARBY = rules.MARGIN
 
@@ -38,10 +38,10 @@ CREATE TABLE asset (ip TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL,
 CREATE TABLE answer (id INTEGER PRIMARY KEY, incident INTEGER NOT NULL REFERENCES incident(id),
   question TEXT NOT NULL, result TEXT NOT NULL, observation TEXT NOT NULL, note TEXT NOT NULL,
   source_ref TEXT NOT NULL, checked_from REAL, checked_to REAL, alerts TEXT NOT NULL, assets TEXT NOT NULL,
-  at REAL NOT NULL, raw_lines TEXT NOT NULL DEFAULT '[]', lookups TEXT NOT NULL DEFAULT '[]');
+  at REAL NOT NULL, raw_lines TEXT NOT NULL DEFAULT '[]', lookups TEXT NOT NULL DEFAULT '[]', revision INTEGER);
 CREATE TABLE link_review (id INTEGER PRIMARY KEY, incident INTEGER NOT NULL REFERENCES incident(id),
   other INTEGER NOT NULL REFERENCES incident(id), verdict TEXT NOT NULL, facts TEXT NOT NULL,
-  note TEXT NOT NULL, at REAL NOT NULL);
+  note TEXT NOT NULL, at REAL NOT NULL, revision INTEGER);
 CREATE TABLE decision (id INTEGER PRIMARY KEY, incident INTEGER NOT NULL REFERENCES incident(id),
   kind TEXT NOT NULL, reason TEXT NOT NULL, next_steps TEXT NOT NULL, snapshot TEXT NOT NULL, at REAL NOT NULL);
 """
@@ -53,6 +53,9 @@ CREATE TABLE lookup (id INTEGER PRIMARY KEY, incident INTEGER REFERENCES inciden
 CREATE INDEX lookup_incident ON lookup(incident);
 CREATE INDEX alert_text ON alert(json_extract(raw, '$.full_log'));
 """
+# Added in version 3: the incident revision each answer and link review was written at, so that
+# their order does not depend on the clock. Rows kept from older stores have none (NULL).
+_REVISION = ("answer", "link_review")
 _APPEND_ONLY = ("source_file", "alert", "answer", "link_review", "decision", "lookup")
 
 
@@ -122,16 +125,17 @@ def _insert_assets(connection, assets):
 
 
 def upgrade(path, assets_for):
-    """Bring a version 1 store to version 2. A full copy is kept beside it first."""
+    """Bring a version 1 or 2 store to the current version. A full copy is kept beside it first."""
     path = Path(path)
     try:
         connection = _connect(path)
     except sqlite3.OperationalError:
         return None
     try:
-        if connection.execute("PRAGMA user_version").fetchone()[0] != 1:
+        version = connection.execute("PRAGMA user_version").fetchone()[0]
+        if version not in (1, 2):
             return None
-        backup = path.with_name(path.name + ".v1")
+        backup = path.with_name(path.name + f".v{version}")
         if backup.exists():  # left by an earlier attempt; never overwritten
             raise StoreError(f"이전 형식 전환 시도의 백업 {backup}이 이미 있습니다. 저장소는 바뀌지 않았습니다. "
                              "백업을 확인해 다른 곳으로 옮긴 뒤 다시 실행하십시오.")
@@ -139,17 +143,21 @@ def upgrade(path, assets_for):
             connection.backup(copy)
         connection.execute("BEGIN IMMEDIATE")
         try:
-            for statement in ("ALTER TABLE asset ADD COLUMN zone TEXT", "ALTER TABLE asset ADD COLUMN kind TEXT",
-                              "ALTER TABLE answer ADD COLUMN raw_lines TEXT NOT NULL DEFAULT '[]'",
-                              "ALTER TABLE answer ADD COLUMN lookups TEXT NOT NULL DEFAULT '[]'",
-                              *filter(str.strip, _SCHEMA_2.split(";"))):
-                connection.execute(statement)
-            _protect(connection, ("lookup",))
-            assets = assets_for(connection.execute("SELECT sha256 FROM source_file").fetchone()[0])
-            if assets:
-                connection.execute("DELETE FROM asset")
-                _insert_assets(connection, assets)
-            connection.execute("PRAGMA user_version = 2")
+            if version == 1:
+                for statement in ("ALTER TABLE asset ADD COLUMN zone TEXT", "ALTER TABLE asset ADD COLUMN kind TEXT",
+                                  "ALTER TABLE answer ADD COLUMN raw_lines TEXT NOT NULL DEFAULT '[]'",
+                                  "ALTER TABLE answer ADD COLUMN lookups TEXT NOT NULL DEFAULT '[]'",
+                                  *filter(str.strip, _SCHEMA_2.split(";"))):
+                    connection.execute(statement)
+                _protect(connection, ("lookup",))
+                assets = assets_for(connection.execute("SELECT sha256 FROM source_file").fetchone()[0])
+                if assets:
+                    connection.execute("DELETE FROM asset")
+                    _insert_assets(connection, assets)
+            for table in _REVISION:
+                if "revision" not in {r[1] for r in connection.execute(f"PRAGMA table_info({table})")}:
+                    connection.execute(f"ALTER TABLE {table} ADD COLUMN revision INTEGER")
+            connection.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             connection.execute("COMMIT")
         except BaseException:
             connection.execute("ROLLBACK")
@@ -376,8 +384,10 @@ def _evaluate(db, group, answers):
         f"SELECT id FROM alert WHERE id IN ({_marks(used)}) AND incident IN ({_marks(numbers)})",
         [*used, *numbers])}
     nearby = [c["id"] for c in _candidates(db, group) if abs(c["gap"]) <= NEARBY and c["unrelated"] is None]
-    regrouped = db.execute("SELECT max(at) FROM link_review WHERE incident = ? AND verdict IN ('linked', 'undone')",
-                           (group[0]["lead_id"] or group[0]["id"],)).fetchone()[0]
+    # Revisions only grow, and every row with one was written after every row kept without one.
+    count, last = db.execute("SELECT count(*), max(revision) FROM link_review WHERE incident = ? "
+                             "AND verdict IN ('linked', 'undone')", (group[0]["lead_id"] or group[0]["id"],)).fetchone()
+    regrouped = None if not count else -1 if last is None else last
     unlooked = {q: s for q, a in answers.items() if (s := _unlooked_servers(db, group, a))}
     return rules.evaluate(answers, begin=min(m["begin"] for m in group), end=max(m["end"] for m in group),
                           alert_ids=present, nearby=nearby, regrouped=regrouped, unlooked=unlooked)
@@ -416,7 +426,8 @@ def detail(db, number):
         "candidates": candidates,
         "answers": answers, "evaluation": _evaluate(db, group, answers),
         "links": _rows(db, "SELECT * FROM link_review WHERE incident = ? ORDER BY id", number),
-        "decisions": _rows(db, "SELECT id, kind, reason, next_steps, at FROM decision WHERE incident = ? ORDER BY id", number),
+        "decisions": [{**d, "snapshot": json.loads(d["snapshot"])} for d in _rows(
+            db, "SELECT id, kind, reason, next_steps, snapshot, at FROM decision WHERE incident = ? ORDER BY id", number)],
         "lookups": _rows(db, f"SELECT * FROM lookup WHERE incident IN ({marks}) ORDER BY id", *numbers),
         "answer_history": _rows(db, "SELECT question, result, observation, note, at FROM answer WHERE incident = ? ORDER BY id", number),
     }
@@ -513,7 +524,8 @@ def _spans(lookups):
     spans = []
     for row in sorted(lookups, key=lambda r: (r["server"], r["log"], r["begin"])):
         last = spans[-1] if spans else None
-        if last and last[:2] == [row["server"], row["log"]] and row["begin"] <= last[3] + 1:
+        # A lookup holds lines with begin <= time <= end, so only touching or overlapping ranges join.
+        if last and last[:2] == [row["server"], row["log"]] and row["begin"] <= last[3]:
             last[3] = max(last[3], row["end"])
         else:
             spans.append([row["server"], row["log"], row["begin"], row["end"]])
@@ -566,11 +578,11 @@ def save_answer(db, number, revision, answer):
     if problems:
         raise StoreError("답을 저장할 수 없습니다.", reasons=problems)
     db.execute("INSERT INTO answer (incident, question, result, observation, note, source_ref, checked_from, "
-               "checked_to, alerts, assets, at, raw_lines, lookups) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+               "checked_to, alerts, assets, at, raw_lines, lookups, revision) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                (number, answer["question"], answer["result"], answer["observation"], answer["note"],
                 answer["source_ref"], answer["checked_from"], answer["checked_to"], json.dumps(ids),
                 json.dumps(sorted(set(answer["assets"]))), time.time(),
-                json.dumps(answer["raw_lines"], ensure_ascii=False), json.dumps(sorted(set(answer["lookups"])))))
+                json.dumps(answer["raw_lines"], ensure_ascii=False), json.dumps(sorted(set(answer["lookups"]))), revision))
     _touch(db, number)
 
 
@@ -597,8 +609,8 @@ def review_link(db, number, revision, other_id, verdict, note):
             db.execute("UPDATE incident SET lead_id = ?, revision = revision + 1 WHERE id = ?", (number, other_id))
         elif not note:
             raise StoreError("관련 없다고 판단한 이유를 적어야 합니다.")
-    db.execute("INSERT INTO link_review (incident, other, verdict, facts, note, at) VALUES (?,?,?,?,?,?)",
-               (number, other_id, verdict, json.dumps(facts), note, time.time()))
+    db.execute("INSERT INTO link_review (incident, other, verdict, facts, note, at, revision) VALUES (?,?,?,?,?,?,?)",
+               (number, other_id, verdict, json.dumps(facts), note, time.time(), revision))
     _touch(db, number)
 
 

@@ -249,7 +249,8 @@ function questions(d, done) {
         a && open[q.id] && h("p", { cls: "why" }, open[q.id].why),
         !done && (view.open === q.id ? reply(d, q) : h("button", { id: `edit-${q.id}`, onclick: () => startReply(q, a) }, view.held ? "여기에 붙이기" : a ? "답 바꾸기" : "답하기")));
     }),
-    h("div", { cls: "gate" }, missing.length ? [h("h3", {}, "정상 확인에 부족한 것"), h("ul", { cls: "small" }, missing.map((m) => h("li", {}, m)))]
+    h("div", { cls: "gate" }, done && h("p", { cls: "small soft" }, "아래는 현재 기준으로 다시 본 결과입니다. 기록된 판단은 그때의 기준으로 내려졌고 바뀌지 않습니다."),
+      missing.length ? [h("h3", {}, done ? "현재 기준으로 정상 확인에 부족한 것" : "정상 확인에 부족한 것"), h("ul", { cls: "small" }, missing.map((m) => h("li", {}, m)))]
       : h("p", {}, "정상 확인에 필요한 확인이 모두 있습니다. 정상이라는 증명은 아니므로 근거를 다시 보고 판단하십시오."))));
 }
 

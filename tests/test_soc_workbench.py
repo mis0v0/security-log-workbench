@@ -247,6 +247,79 @@ def test_linking_after_the_raw_check_reopens_the_question(closable):
     assert [r[:2] for r in blocked] == ["Q1", "Q2", "Q3", "Q4", "Q6"] and all("사건이 바뀜" in r for r in blocked)
 
 
+def blockers(client, number, kind="benign"):
+    found = send(client, number, "decisions", kind=kind, reason="r", next_steps="원문 확인")
+    return found.status_code, found.json().get("reasons", [])
+
+
+@pytest.mark.parametrize(("question", "result", "observation"), [
+    ("Q1", "benign", "raw_checked"), ("Q2", "benign", "raw_checked"), ("Q4", "not_applicable", "raw_checked"),
+    ("Q3", "benign", "raw_checked"), ("Q6", "benign", "raw_checked"),       # typed: the analyst's statement
+    ("Q3", "benign", "alerts_only"), ("Q6", "benign", "alerts_only"),       # alerts cannot stand in for raw logs
+    ("Q3", "not_found", "alerts_only"), ("Q6", "not_found", "alerts_only"),
+])
+def test_every_result_needs_the_same_trust_to_close_as_benign(closable, question, result, observation):
+    _, _, client = closable(alert(0, srcip=WEB), alert(60))
+    fill_benign(client, 1, 1)
+    assert answer(client, 1, question, result, observation, alerts=[1]).status_code == 200  # kept as recorded
+    for kind in ("benign", "false_positive"):
+        code, reasons = blockers(client, 1, kind)
+        assert code == 422 and len(reasons) == 1 and reasons[0].startswith(question)
+        assert ("분석가의 원본 확인 기록" if observation == "raw_checked" else "이 시스템으로 조회해야 함") in reasons[0]
+    assert blockers(client, 1, "handoff")[0] == 200  # handoff, insufficient and suspicion stay open
+
+
+@pytest.mark.parametrize("question", ["Q3", "Q6"])
+def test_a_benign_raw_answer_backed_by_a_system_lookup_still_closes(closable, question):
+    _, _, client = closable(alert(0, srcip=WEB), alert(60))
+    fill_benign(client, 1, 1)
+    assert answer(client, 1, question, "benign", "raw_checked", lookups=[checked(client, 1)]).status_code == 200
+    assert blockers(client, 1)[0] == 200
+
+
+def test_regrouping_is_ordered_by_revision_not_by_the_clock(closable, monkeypatch):
+    _, db, client = closable(alert(0, srcip=VPN), alert(10, server=MAIL, srcip=VPN))
+    mail = client.get("/api/soc/incidents/1").json()["elsewhere"][0]["incident"]
+    fill_benign(client, 1, 1)
+    first = min(r[0] for r in sqlite3.connect(db).execute("SELECT at FROM answer"))
+    monkeypatch.setattr(store.time, "time", lambda: first - 600)  # the clock stepped back
+    for verdict in ("linked", "undone"):
+        assert send(client, 1, "links", other=mail, verdict=verdict).status_code == 200
+    monkeypatch.undo()
+    for again in (client, TestClient(create_app(db), **LOCAL)):  # and after a restart
+        code, reasons = blockers(again, 1)
+        assert code == 422 and [r[:2] for r in reasons] == ["Q1", "Q2", "Q3", "Q4", "Q6"]
+        assert all("사건이 바뀜" in r for r in reasons)
+    monkeypatch.setattr(store.time, "time", lambda: first - 1200)  # answering again counts, whatever the clock says
+    fill_benign(client, 1, 1)
+    monkeypatch.undo()
+    assert blockers(client, 1)[0] == 200
+
+
+@pytest.mark.parametrize(("second", "ok"), [(0, True), (0.5, False), (1, False)])
+def test_two_lookups_join_only_where_they_touch(closable, second, ok):
+    _, _, client = closable(alert(0, srcip=WEB), alert(60))
+    fill_benign(client, 1, 1)
+    detail = client.get("/api/soc/incidents/1").json()
+    begin, end, middle = detail["begin"] - rules.MARGIN, detail["end"] + rules.MARGIN, detail["begin"]
+    ids = [lookup(client, b, e)["id"] for b, e in ((begin, middle), (middle + second, end))]
+    for question in ("Q3", "Q6"):
+        assert answer(client, 1, question, "not_found", "raw_checked", lookups=ids).status_code == 200
+    code, reasons = blockers(client, 1)
+    assert (code == 200) is ok, reasons
+    if not ok:  # a hole of a second or less is still time nobody looked at
+        assert [r[:2] for r in reasons] == ["Q3", "Q6"]
+
+
+def test_a_closed_report_keeps_the_decision_apart_from_todays_rules(closable):
+    _, _, client = closable(alert(0, srcip=WEB), alert(60))
+    fill_benign(client, 1, 1)
+    send(client, 1, "decisions", kind="handoff", reason="야간 담당에게", next_steps="원문 확인")
+    report = client.get("/soc/incidents/1/report").text
+    assert "판단 당시 확인하지 못한 사항" in report and "현재 기준으로 확인하지 못한 사항" in report
+    assert "다시 내릴 수 없습니다" not in report  # handoff is not blocked by today's rules
+
+
 def test_insufficient_information_is_its_own_outcome_and_cannot_hide_suspicion(workbench):
     _, _, client = workbench(alert(0))
     answer(client, 1, "Q2", "unchecked", "not_collected")
@@ -547,6 +620,56 @@ def test_a_failed_upgrade_changes_nothing_and_names_the_backup_it_kept(workbench
     with pytest.raises(store.StoreError, match="soc.db.v1"):
         store.upgrade(db, lambda sha: None)
     assert db.read_bytes() == before
+
+
+def as_version_2(db, closed=False):
+    """Turn a store into one written before revisions were kept."""
+    old = sqlite3.connect(db)
+    if closed:
+        old.execute("INSERT INTO decision (incident, kind, reason, next_steps, snapshot, at) "
+                    "VALUES (1, 'benign', '이전 기준으로 종결', '', '{}', 1)")
+        old.execute("UPDATE incident SET state = 'closed', revision = revision + 1 WHERE id = 1")
+    old.executescript("ALTER TABLE answer DROP COLUMN revision; ALTER TABLE link_review DROP COLUMN revision; "
+                      "PRAGMA user_version = 2;")
+    old.close()
+
+
+def test_version_2_store_gains_revisions_and_old_regrouping_asks_again(closable):
+    _, db, client = closable(alert(0, srcip=VPN), alert(10, server=MAIL, srcip=VPN), alert(14000, srcip=WEB))
+    mail = client.get("/api/soc/incidents/1").json()["elsewhere"][0]["incident"]
+    fill_benign(client, 1, 1)
+    send(client, 1, "links", other=mail, verdict="linked")
+    send(client, 1, "links", other=mail, verdict="undone")
+    fill_benign(client, 1, 1)  # answered after the unlink; the old store only knew this by the clock
+    third = max(i["id"] for i in client.get("/api/soc/incidents").json()["items"])
+    fill_benign(client, third, 3)
+    as_version_2(db)
+    kept = sqlite3.connect(db).execute("SELECT count(*) FROM answer").fetchone()[0]
+    assert client.get("/api/soc/overview").status_code == 503
+    backup = store.upgrade(db, lambda sha: None)
+    assert backup.name == "soc.db.v2" and sqlite3.connect(backup).execute("PRAGMA user_version").fetchone()[0] == 2
+    assert sqlite3.connect(db).execute("SELECT count(*), count(revision) FROM answer").fetchone() == (kept, 0)
+    # No clock decides the order of old rows: an incident that was regrouped asks again.
+    code, reasons = blockers(client, 1)
+    assert code == 422 and all("사건이 바뀜" in r for r in reasons) and len(reasons) == 5
+    assert blockers(client, third)[0] == 200  # never regrouped: old answers still count
+    fill_benign(client, 1, 1)
+    assert blockers(client, 1)[0] == 200
+    assert store.upgrade(db, lambda sha: None) is None
+
+
+def test_a_decision_from_older_rules_is_kept_and_shown_as_such(closable):
+    _, db, client = closable(alert(0, srcip=WEB), alert(60))
+    assert answer(client, 1, "Q3", "not_found", "raw_checked").status_code == 200  # typed, allowed back then
+    as_version_2(db, closed=True)
+    store.upgrade(db, lambda sha: None)
+    detail = client.get("/api/soc/incidents/1").json()
+    assert detail["incident"]["state"] == "closed" and detail["decisions"][-1]["kind"] == "benign"
+    report = client.get("/soc/incidents/1/report").text
+    assert "판단: 정상 확인" in report and "그때의 기준으로 내린 판단" in report
+    assert "지금의 기준으로는 이 판단을 다시 내릴 수 없습니다" in report
+    assert "판단 당시의 확인 결과가 기록되지 않은 이전 형식의 판단입니다" in report
+    assert "현재 기준으로 확인하지 못한 사항" in report and "분석가의 원본 확인 기록" in report
 
 
 # --- web boundary -----------------------------------------------------------
