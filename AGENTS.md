@@ -186,3 +186,14 @@ uv run pytest
   - how the analysis structure or contract changed;
   - which tests ran and their results;
   - which limitations remain.
+
+## SOC Workbench (`app/soc`)
+
+New product work follows [docs/soc/README.md](docs/soc/README.md). It supersedes the portfolio-only maintenance policy; `INSTALL_HOLD` and all security invariants above still apply.
+
+- The per-IP `results` contract above describes the legacy analyzer. SOC incidents are server-centered and must not be forced into it.
+- External engines detect. `app/soc` must not add detections or change an engine's severity.
+- Record a search result together with its observability level. "No alert" must never be stored or shown as "no activity".
+- Import only the legacy modules listed for reuse. Frozen modules get security fixes only.
+- A new feature must name the analyst decision it changes. Allow one fix-and-recheck round per stage; record the rest as limitations.
+- Do not open or download the `santos` scenario alerts before the SOC-3 measurement.

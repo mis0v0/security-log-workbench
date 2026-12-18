@@ -1,0 +1,187 @@
+{
+ "alerts": {
+  "raw": 41488,
+  "suricata_fast_copies": 9186,
+  "same_text_other_file_copies": 9703,
+  "unique": 22599
+ },
+ "phases": [
+  {
+   "phase": "network_scans",
+   "seconds": 3346,
+   "raw": 8,
+   "unique": 8,
+   "unique_on_web_server": 0,
+   "raw_level_7_up": 0,
+   "max_level_on_web_server": null
+  },
+  {
+   "phase": "service_scans",
+   "seconds": 39,
+   "raw": 167,
+   "unique": 123,
+   "unique_on_web_server": 10,
+   "raw_level_7_up": 7,
+   "max_level_on_web_server": 6
+  },
+  {
+   "phase": "dirb",
+   "seconds": 23,
+   "raw": 4459,
+   "unique": 4459,
+   "unique_on_web_server": 4459,
+   "raw_level_7_up": 321,
+   "max_level_on_web_server": 10
+  },
+  {
+   "phase": "wpscan",
+   "seconds": 31,
+   "raw": 3172,
+   "unique": 3170,
+   "unique_on_web_server": 3168,
+   "raw_level_7_up": 228,
+   "max_level_on_web_server": 10
+  },
+  {
+   "phase": "webshell",
+   "seconds": 63,
+   "raw": 4,
+   "unique": 2,
+   "unique_on_web_server": 0,
+   "raw_level_7_up": 0,
+   "max_level_on_web_server": null
+  },
+  {
+   "phase": "cracking",
+   "seconds": 2254,
+   "raw": 10,
+   "unique": 9,
+   "unique_on_web_server": 0,
+   "raw_level_7_up": 0,
+   "max_level_on_web_server": null
+  },
+  {
+   "phase": "reverse_shell",
+   "seconds": 43,
+   "raw": 0,
+   "unique": 0,
+   "unique_on_web_server": 0,
+   "raw_level_7_up": 0,
+   "max_level_on_web_server": null
+  },
+  {
+   "phase": "privilege_escalation",
+   "seconds": 34,
+   "raw": 6,
+   "unique": 6,
+   "unique_on_web_server": 6,
+   "raw_level_7_up": 0,
+   "max_level_on_web_server": 3
+  },
+  {
+   "phase": "service_stop",
+   "seconds": 2,
+   "raw": 0,
+   "unique": 0,
+   "unique_on_web_server": 0,
+   "raw_level_7_up": 0,
+   "max_level_on_web_server": null
+  },
+  {
+   "phase": "dnsteal",
+   "seconds": 3600,
+   "raw": 711,
+   "unique": 297,
+   "unique_on_web_server": 0,
+   "raw_level_7_up": 3,
+   "max_level_on_web_server": null
+  }
+ ],
+ "vpn_source_unique": {
+  "total": 8688,
+  "inside_intrusion": 7694,
+  "outside_intrusion": 994
+ },
+ "privilege_escalation": {
+  "alerts_on_web_server": 6,
+  "with_source_ip": 0,
+  "levels": [
+   3
+  ],
+  "su_or_sudo_alerts_in_whole_file": 3,
+  "sudo_working_directory_is_upload_path": 2
+ },
+ "grouping_by_source_ip": [
+  {
+   "gap_minutes": 15,
+   "cases": 1183,
+   "escalation_case_alerts": 14,
+   "web_scan_in_same_case": false
+  },
+  {
+   "gap_minutes": 30,
+   "cases": 1040,
+   "escalation_case_alerts": 14,
+   "web_scan_in_same_case": false
+  },
+  {
+   "gap_minutes": 40,
+   "cases": 1003,
+   "escalation_case_alerts": 14,
+   "web_scan_in_same_case": false
+  },
+  {
+   "gap_minutes": 60,
+   "cases": 920,
+   "escalation_case_alerts": 5654,
+   "web_scan_in_same_case": false
+  },
+  {
+   "gap_minutes": 120,
+   "cases": 869,
+   "escalation_case_alerts": 5654,
+   "web_scan_in_same_case": false
+  }
+ ],
+ "grouping_by_server": [
+  {
+   "gap_minutes": 15,
+   "cases": 485,
+   "escalation_case_alerts": 6,
+   "web_scan_in_same_case": false
+  },
+  {
+   "gap_minutes": 30,
+   "cases": 332,
+   "escalation_case_alerts": 6,
+   "web_scan_in_same_case": false
+  },
+  {
+   "gap_minutes": 40,
+   "cases": 287,
+   "escalation_case_alerts": 7643,
+   "web_scan_in_same_case": true
+  },
+  {
+   "gap_minutes": 60,
+   "cases": 86,
+   "escalation_case_alerts": 7643,
+   "web_scan_in_same_case": true
+  },
+  {
+   "gap_minutes": 120,
+   "cases": 48,
+   "escalation_case_alerts": 7643,
+   "web_scan_in_same_case": true
+  }
+ ],
+ "webshell_requests_in_raw_log": {
+  "requests": 33,
+  "status": {
+   "200": 33
+  },
+  "with_matching_alert": 0,
+  "other_lines_of_same_file_with_alert": 7625,
+  "seconds_from_last_request_to_su": 15
+ }
+}

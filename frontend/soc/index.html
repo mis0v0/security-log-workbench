@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Security Log Workbench</title>
+<link rel="stylesheet" href="/soc/static/style.css">
+<script src="/soc/static/vendor/d3.min.js" defer></script>
+<script type="module" src="/soc/static/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">본문으로 이동</a>
+<header class="bar glass">
+  <a class="brand" lang="en" href="#/">Security Log Workbench</a>
+  <nav id="menu" aria-label="주 메뉴">
+    <a href="#/" data-page="overview">관제 현황</a>
+    <a href="#/queue" data-page="queue">전체 사건</a>
+    <a href="#/logs" data-page="logs">원본 로그</a>
+  </nav>
+  <p class="replay" id="source"><b>기록 재생</b></p>
+</header>
+<div class="page">
+  <p id="notice" class="glass" role="alert" hidden></p>
+  <main id="main" tabindex="-1"><p class="empty">불러오는 중입니다.</p></main>
+</div>
+<p id="live" class="sr" role="status"></p>
+<noscript>이 화면은 JavaScript가 필요합니다.</noscript>
+</body>
+</html>
