@@ -57,10 +57,39 @@ def answer(client, number, question, result, observation="alerts_only", **body):
                 **{"observation": observation, "note": "확인함", **body})
 
 
+# A raw log around 2030-01-01 that reaches well past both sides of the test incidents.
+WIDE = "2029-12-31 22:00:00 web start\n2030-01-01 06:00:00 web end\n"
+
+
+@pytest.fixture
+def closable(workbench, tmp_path):
+    """A workbench whose raw index lets the system itself check the hour around an incident."""
+    def build(*alerts):
+        summary, db, client = workbench(*alerts)
+        folder = tmp_path / "wide" / "gather" / "web" / "logs"
+        folder.mkdir(parents=True)
+        (folder / "auth.log").write_text(WIDE, "utf-8")
+        rawlog.build(tmp_path / "wide", db.with_name("raw.db"), {
+            "dataset": "synthetic", "license": "none", "origin": "test", "year": 2030,
+            "hosts": {"web": {"ip": WEB, "logs": ["auth.log"]}},
+            "files": {"gather/web/logs/auth.log": hashlib.sha256(WIDE.encode()).hexdigest()}})
+        return summary, db, client
+    return build
+
+
+def checked(client, number, before=rules.MARGIN, after=rules.MARGIN):
+    detail = client.get(f"/api/soc/incidents/{number}").json()
+    found = client.post("/api/soc/raw/lookup", json={"incident": number, "server": WEB, "log": "auth.log",
+                                                     "begin": detail["begin"] - before, "end": detail["end"] + after}).json()
+    assert found["status"] in ("found", "none")
+    return found["id"]
+
+
 def fill_benign(client, number, evidence):
     assert answer(client, number, "Q1", "benign", assets=[WEB], alerts=[evidence]).status_code == 200
+    look = checked(client, number)
     for question in ("Q2", "Q3", "Q6"):
-        assert answer(client, number, question, "not_found", "raw_checked").status_code == 200
+        assert answer(client, number, question, "not_found", "raw_checked", lookups=[look]).status_code == 200
     assert answer(client, number, "Q4", "benign", alerts=[evidence]).status_code == 200
 
 
@@ -157,8 +186,8 @@ def test_link_is_confirmed_by_the_analyst_and_can_be_undone(workbench):
 
 # --- closure ----------------------------------------------------------------
 
-def test_benign_closure_is_possible_when_everything_is_confirmed(workbench):
-    _, _, client = workbench(alert(0, srcip=WEB, log="backup"), alert(60))
+def test_benign_closure_is_possible_when_everything_is_confirmed(closable):
+    _, _, client = closable(alert(0, srcip=WEB, log="backup"), alert(60))
     assert send(client, 1, "decisions", kind="benign", reason="r").json()["code"] == "BLOCKED"
     fill_benign(client, 1, 1)
     closed = send(client, 1, "decisions", kind="benign", reason="예정된 백업으로 확인")
@@ -175,19 +204,47 @@ def test_benign_closure_is_possible_when_everything_is_confirmed(workbench):
     ("Q5", "suspicious", {"observation": "alerts_only", "alerts": [1]}),
     ("Q3", "not_found", {"observation": "raw_checked", "checked_from": 1893456030.0}),
 ])
-def test_one_weak_answer_blocks_benign_closure(workbench, question, result, change):
-    _, _, client = workbench(alert(0), alert(60))
+def test_one_weak_answer_blocks_benign_closure(closable, question, result, change):
+    _, _, client = closable(alert(0), alert(60))
     fill_benign(client, 1, 1)
     assert answer(client, 1, question, result, **change).status_code == 200
     blocked = send(client, 1, "decisions", kind="benign", reason="r")
     assert blocked.status_code == 422 and blocked.json()["reasons"][0].startswith(question)
 
 
-def test_linking_after_the_raw_check_reopens_the_question(workbench):
-    _, _, client = workbench(alert(0), alert(4000))
+def test_a_raw_check_the_analyst_only_typed_is_kept_but_cannot_close_as_benign(closable):
+    _, _, client = closable(alert(0, srcip=WEB), alert(60))
+    fill_benign(client, 1, 1)
+    detail = client.get("/api/soc/incidents/1").json()
+    # Covers the whole hour on paper, and is saved and shown as the analyst's statement.
+    assert answer(client, 1, "Q3", "not_found", "raw_checked", checked_from=0, checked_to=9e10).status_code == 200
+    for kind in ("benign", "false_positive"):
+        reasons = send(client, 1, "decisions", kind=kind, reason="r").json()["reasons"]
+        assert reasons == ["Q3: 찾지 못함 (분석가의 원본 확인 기록). 시스템 조회 기록이 없어 정상 확인의 근거가 되지 않음"]
+    assert "시스템이 확인하지 않음" in client.get("/soc/incidents/1/report").text
+    assert send(client, 1, "decisions", kind="insufficient", reason="원문을 이 컴퓨터에서 볼 수 없음").status_code == 200
+    assert detail["answers"]["Q3"]["lookups"]
+
+
+def test_an_answer_made_before_unlinking_is_asked_again(closable):
+    _, _, client = closable(alert(0, srcip=VPN), alert(10, server=MAIL, srcip=VPN))
+    mail = client.get("/api/soc/incidents/1").json()["elsewhere"][0]["incident"]
+    assert send(client, 1, "links", other=mail, verdict="linked").status_code == 200
+    fill_benign(client, 1, 1)
+    reasons = send(client, 1, "decisions", kind="benign", reason="r").json()["reasons"]
+    assert reasons == [f"Q3: 같은 시간대를 조회하지 않은 서버가 있음: {MAIL} (앞뒤 60분 포함)"]  # only web was looked up
+    detail = send(client, 1, "links", other=mail, verdict="undone").json()
+    assert {i["question"] for i in detail["evaluation"]["open_items"] if "사건이 바뀜" in i["why"]} == {"Q1", "Q2", "Q3", "Q4", "Q6"}
+    fill_benign(client, 1, 1)
+    assert send(client, 1, "decisions", kind="benign", reason="다시 확인함").status_code == 200
+
+
+def test_linking_after_the_raw_check_reopens_the_question(closable):
+    _, _, client = closable(alert(0), alert(4000))
     fill_benign(client, 1, 1)
     detail = send(client, 1, "links", other=2, verdict="linked").json()
-    assert [r[:2] for r in detail["evaluation"]["blocked"]["benign"]] == ["Q2", "Q3", "Q6"]
+    blocked = detail["evaluation"]["blocked"]["benign"]
+    assert [r[:2] for r in blocked] == ["Q1", "Q2", "Q3", "Q4", "Q6"] and all("사건이 바뀜" in r for r in blocked)
 
 
 def test_insufficient_information_is_its_own_outcome_and_cannot_hide_suspicion(workbench):
@@ -227,11 +284,11 @@ def test_stale_edit_is_refused(workbench):
     assert stale.status_code == 409 and client.get("/api/soc/incidents/1").json()["decisions"] == []
 
 
-def test_benign_closure_waits_for_nearby_candidates_and_the_time_around_the_incident(workbench):
-    _, _, client = workbench(alert(0, srcip=WEB), alert(3000), alert(3001))
+def test_benign_closure_waits_for_nearby_candidates_and_the_time_around_the_incident(closable):
+    _, _, client = closable(alert(0, srcip=WEB), alert(3000), alert(3001))
     fill_benign(client, 1, 1)
-    detail = client.get("/api/soc/incidents/1").json()
-    assert answer(client, 1, "Q6", "not_found", "raw_checked", checked_to=detail["end"]).status_code == 200
+    short = checked(client, 1, after=0)
+    assert answer(client, 1, "Q6", "not_found", "raw_checked", lookups=[short]).status_code == 200
     reasons = send(client, 1, "decisions", kind="benign", reason="r").json()["reasons"]
     assert reasons[0].startswith("Q6") and "앞뒤 60분" in reasons[0] and "#2" in reasons[1]
     fill_benign(client, 1, 1)
@@ -312,6 +369,9 @@ def test_raw_lines_are_stored_from_the_index_and_escaped(workbench, raw):
     _, db, client = workbench(alert(3600, log=NOISY))
     sha = raw(db)["files"]["gather/web/logs/auth.log"]
     body = {"question": "Q3", "result": "suspicious", "observation": "alerts_only", "note": "n"}
+    assert "조회하지 않은" in send(client, 1, "answers", **body, raw_lines=[{"sha256": sha, "no": 2}]).json()["message"]
+    lookup(client, end=DAY + 1800)  # shows lines 1 and 2 only
+    assert send(client, 1, "answers", **body, raw_lines=[{"sha256": sha, "no": 3}]).status_code == 422
     assert send(client, 1, "answers", **body, raw_lines=[{"sha256": sha, "no": 99}]).status_code == 422
     saved = send(client, 1, "answers", **body, raw_lines=[{"sha256": sha, "no": 2}]).json()
     assert saved["answers"]["Q3"]["raw_lines"][0]["text"] == QUIET
@@ -319,6 +379,29 @@ def test_raw_lines_are_stored_from_the_index_and_escaped(workbench, raw):
     assert "<img" not in page and "&lt;img src=x&gt;" in page
     source = client.get("/api/soc/alerts/1").json()["source"]
     assert source["state"] == "held" and source["line"]["no"] == 3
+
+
+def test_raw_lines_must_come_from_this_incidents_lookups(workbench, tmp_path):
+    other = "Jan  1 00:10:00 mail postfix[3]: other server\n"
+    for host, text in (("web", LOG), ("mail", other)):
+        folder = tmp_path / "two" / "gather" / host / "logs"
+        folder.mkdir(parents=True)
+        (folder / "auth.log").write_text(text, "utf-8")
+    sha = {h: hashlib.sha256(t.encode()).hexdigest() for h, t in (("web", LOG), ("mail", other))}
+    _, db, client = workbench(alert(0, srcip=VPN), alert(5, server=MAIL, srcip=VPN))
+    rawlog.build(tmp_path / "two", db.with_name("raw.db"), {
+        "dataset": "s", "license": "none", "origin": "t", "year": 2030,
+        "hosts": {"web": {"ip": WEB, "logs": ["auth.log"]}, "mail": {"ip": MAIL, "logs": ["auth.log"]}},
+        "files": {f"gather/{h}/logs/auth.log": v for h, v in sha.items()}})
+    numbers = {i["server"]: i["id"] for i in client.get("/api/soc/incidents").json()["items"]}
+    mine, theirs = numbers[WEB], numbers[MAIL]
+    line = {"sha256": sha["mail"], "no": 1}
+    body = {"result": "benign", "observation": "alerts_only", "note": "n", "raw_lines": [line]}
+    lookup(client, server=MAIL, incident=theirs)  # looked up for another incident only
+    assert send(client, mine, "answers", question="Q1", **body).status_code == 422
+    lookup(client, server=MAIL, incident=mine)
+    assert send(client, mine, "answers", question="Q1", **body).json()["answers"]["Q1"]["raw_lines"][0]["server"] == MAIL
+    assert "이 사건의 서버" in send(client, mine, "answers", question="Q3", **body).json()["message"]
 
 
 def test_changed_or_unapproved_raw_files_are_refused(tmp_path, raw):
@@ -444,6 +527,26 @@ def test_version_1_store_is_upgraded_with_its_records_and_a_backup(workbench):
     assert detail["assets"][VPN]["zone"] == "dmz"
     assert store.upgrade(db, lambda sha: None) is None
     assert lookup(client)["status"] == "unknown"
+
+
+def test_a_failed_upgrade_changes_nothing_and_names_the_backup_it_kept(workbench):
+    _, db, client = workbench(alert(0, srcip=VPN))
+    answer(client, 1, "Q1", "suspicious", alerts=[1])
+    old = sqlite3.connect(db)
+    old.executescript("""DROP TRIGGER answer_update; DROP TRIGGER answer_delete; DROP TABLE lookup; DROP INDEX alert_text;
+        ALTER TABLE asset DROP COLUMN zone; ALTER TABLE asset DROP COLUMN kind;
+        ALTER TABLE answer DROP COLUMN raw_lines; ALTER TABLE answer DROP COLUMN lookups; PRAGMA user_version = 1;""")
+    old.close()
+    before = db.read_bytes()
+
+    def unreadable(sha):
+        raise OSError("asset file")
+    with pytest.raises(OSError):
+        store.upgrade(db, unreadable)
+    assert db.read_bytes() == before
+    with pytest.raises(store.StoreError, match="soc.db.v1"):
+        store.upgrade(db, lambda sha: None)
+    assert db.read_bytes() == before
 
 
 # --- web boundary -----------------------------------------------------------

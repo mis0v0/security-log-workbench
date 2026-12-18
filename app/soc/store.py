@@ -132,6 +132,9 @@ def upgrade(path, assets_for):
         if connection.execute("PRAGMA user_version").fetchone()[0] != 1:
             return None
         backup = path.with_name(path.name + ".v1")
+        if backup.exists():  # left by an earlier attempt; never overwritten
+            raise StoreError(f"이전 형식 전환 시도의 백업 {backup}이 이미 있습니다. 저장소는 바뀌지 않았습니다. "
+                             "백업을 확인해 다른 곳으로 옮긴 뒤 다시 실행하십시오.")
         with new_file(backup) as copy:
             connection.backup(copy)
         connection.execute("BEGIN IMMEDIATE")
@@ -373,8 +376,11 @@ def _evaluate(db, group, answers):
         f"SELECT id FROM alert WHERE id IN ({_marks(used)}) AND incident IN ({_marks(numbers)})",
         [*used, *numbers])}
     nearby = [c["id"] for c in _candidates(db, group) if abs(c["gap"]) <= NEARBY and c["unrelated"] is None]
-    return rules.evaluate(answers, begin=min(m["begin"] for m in group),
-                          end=max(m["end"] for m in group), alert_ids=present, nearby=nearby)
+    regrouped = db.execute("SELECT max(at) FROM link_review WHERE incident = ? AND verdict IN ('linked', 'undone')",
+                           (group[0]["lead_id"] or group[0]["id"],)).fetchone()[0]
+    unlooked = {q: s for q, a in answers.items() if (s := _unlooked_servers(db, group, a))}
+    return rules.evaluate(answers, begin=min(m["begin"] for m in group), end=max(m["end"] for m in group),
+                          alert_ids=present, nearby=nearby, regrouped=regrouped, unlooked=unlooked)
 
 
 def detail(db, number):
@@ -499,14 +505,42 @@ def _verified_span(db, group, ids, question):
             raise StoreError("Q3은 글자로 거른 조회로 확인할 수 없습니다. 찾을 글자 없이 조회한 기록을 고르십시오.")
         if not {r["server"] for r in found} <= {m["server"] for m in group}:
             raise StoreError("Q3의 근거는 이 사건의 서버를 조회한 기록이어야 합니다.")
+    return max(_spans(found), key=lambda s: s[3] - s[2])
+
+
+def _spans(lookups):
+    """Unbroken [server, log, begin, end] ranges of the given lookups."""
     spans = []
-    for row in sorted(found, key=lambda r: (r["server"], r["log"], r["begin"])):
+    for row in sorted(lookups, key=lambda r: (r["server"], r["log"], r["begin"])):
         last = spans[-1] if spans else None
         if last and last[:2] == [row["server"], row["log"]] and row["begin"] <= last[3] + 1:
             last[3] = max(last[3], row["end"])
         else:
             spans.append([row["server"], row["log"], row["begin"], row["end"]])
-    return max(spans, key=lambda s: s[3] - s[2])
+    return spans
+
+
+def _unlooked_servers(db, group, answer):
+    """Q3 is about every server of the investigation: those no lookup covered with its hour around."""
+    if answer["question"] != "Q3" or answer["observation"] != "raw_checked" or not answer["lookups"]:
+        return []
+    begin, end = min(m["begin"] for m in group) - rules.MARGIN, max(m["end"] for m in group) + rules.MARGIN
+    rows = _rows(db, f"SELECT * FROM lookup WHERE id IN ({_marks(answer['lookups'])})", *answer["lookups"])
+    covered = {s[0] for s in _spans(rows) if s[2] <= begin and s[3] >= end}
+    return sorted({m["server"] for m in group} - covered)
+
+
+def _check_raw_lines(db, group, answer):
+    """A raw line is evidence only if a lookup made for this incident showed it."""
+    numbers, servers = [m["id"] for m in group], {m["server"] for m in group}
+    for line in answer["raw_lines"]:
+        if answer["question"] == "Q3" and line["server"] not in servers:
+            raise StoreError("Q3의 근거는 이 사건의 서버에 있는 원본 행이어야 합니다.")
+        if line["ts"] is None or not db.execute(
+                f"SELECT 1 FROM lookup WHERE incident IN ({_marks(numbers)}) AND server = ? AND log = ? "
+                "AND status IN ('found', 'partial') AND begin <= ? AND end >= ?",
+                [*numbers, line["server"], line["log"], line["ts"], line["ts"]]).fetchone():
+            raise StoreError("이 사건에서 조회하지 않은 원본 행은 근거로 쓸 수 없습니다.")
 
 
 def save_answer(db, number, revision, answer):
@@ -518,6 +552,7 @@ def save_answer(db, number, revision, answer):
                        "AND copy_of IS NULL", [*ids, *numbers]).fetchone()[0]
     if found != len(ids):
         raise StoreError("이 사건에 없는 경보는 근거로 쓸 수 없습니다.")
+    _check_raw_lines(db, group, answer)
     sources, _ = _identity(db, numbers)
     usable = {r[0] for r in db.execute("SELECT ip FROM asset")} & (sources | {m["server"] for m in group})
     if not set(answer["assets"]) <= usable:

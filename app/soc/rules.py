@@ -98,8 +98,12 @@ def answer_problems(answer, *, has_source_ip):
     return problems
 
 
-def open_item(question, answer, *, begin, end, alert_ids):
-    """Why this question does not yet support a benign closure, or None."""
+def open_item(question, answer, *, begin, end, alert_ids, regrouped=None, unlooked=()):
+    """Why this question does not yet support a benign closure, or None.
+
+    regrouped is when incidents were last linked or unlinked. An answer given before
+    that was about a different set of servers, sources and times.
+    """
     if answer is None or answer["result"] == "unchecked":
         why = OBSERVATIONS[answer["observation"]] if answer else "답이 없음"
         return f"확인하지 않음 ({why})"
@@ -107,6 +111,13 @@ def open_item(question, answer, *, begin, end, alert_ids):
         return "의심 근거가 있음"
     if not set(answer["alerts"]) <= alert_ids:
         return "근거 경보가 더 이상 이 사건에 없음. 다시 답해야 함"
+    if regrouped is not None and answer["at"] <= regrouped:
+        return "답한 뒤 함께 조사하는 사건이 바뀜. 다시 답해야 함"
+    if answer["result"] == "not_found" and answer["observation"] == "raw_checked" and not answer["lookups"]:
+        # The span was typed by the analyst, so the system cannot check that it covers the incident.
+        return "찾지 못함 (분석가의 원본 확인 기록). 시스템 조회 기록이 없어 정상 확인의 근거가 되지 않음"
+    if unlooked:
+        return "같은 시간대를 조회하지 않은 서버가 있음: " + ", ".join(unlooked) + f" (앞뒤 {question.margin // 60}분 포함)"
     if answer["observation"] == "raw_checked" and not (
             answer["checked_from"] <= begin - question.margin
             and answer["checked_to"] >= end + question.margin):
@@ -117,13 +128,14 @@ def open_item(question, answer, *, begin, end, alert_ids):
     return None
 
 
-def evaluate(answers, *, begin, end, alert_ids, nearby=()):
+def evaluate(answers, *, begin, end, alert_ids, nearby=(), regrouped=None, unlooked=None):
     """Return open items and, per decision, the reasons that block it."""
     suspicious = [q for q, a in answers.items() if a["result"] == "suspicious"]
     open_items = []
     for question in QUESTIONS:
         why = open_item(question, answers.get(question.id),
-                        begin=begin, end=end, alert_ids=alert_ids)
+                        begin=begin, end=end, alert_ids=alert_ids, regrouped=regrouped,
+                        unlooked=(unlooked or {}).get(question.id, ()))
         if why:
             open_items.append({"question": question.id, "text": question.text,
                                "required": question.required, "why": why,
